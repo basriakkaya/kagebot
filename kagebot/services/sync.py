@@ -14,6 +14,7 @@ from .ranking import RankingService
 from .state import AppState
 
 WORKERS = 8
+MIN_GAP = 60            # elle senkron için en kısa aralık (sn)
 
 
 class SyncService:
@@ -47,8 +48,10 @@ class SyncService:
                         st.push_event(f"{r.name} · erişilemedi ({r.error.split(':')[0]})", "err")
 
             st.phase = "store"
-            new = self.repo.insert_many(it for r in results for it in r.items)
-            self.repo.purge(time.time() - self.settings.get()["keep_days"] * 86400)
+            cutoff = time.time() - self.settings.get()["keep_days"] * 86400
+            # saklama süresinden eski haberleri hiç ekleme (eklenip aynı turda silinip "yeni" sayılmasın)
+            new = self.repo.insert_many(it for r in results for it in r.items if it["published"] >= cutoff)
+            self.repo.purge(cutoff)
             st.push_event(f"Veritabanı · +{new} yeni haber kaydedildi", "store" if new else "info")
 
             st.phase = "score"
@@ -72,11 +75,15 @@ class SyncService:
             st.phase = "idle"
             st.refreshing = False
 
-    def refresh_async(self) -> bool:
+    def refresh_async(self) -> tuple[bool, str | None]:
+        """Elle başlatılan senkron. Kaynak sitelere yük bindirmemek için iki senkron arası en az MIN_GAP saniye."""
         if self.state.refreshing:
-            return False
+            return False, "senkron zaten sürüyor"
+        last = self.state.last_refresh or 0
+        if time.time() - last < MIN_GAP:
+            return False, f"son senkron {int(time.time() - last)} sn önce yapıldı, biraz bekle"
         threading.Thread(target=self.refresh, daemon=True, name="kagebot-sync").start()
-        return True
+        return True, None
 
     # ── zamanlayıcı ──
     def wake(self) -> None:

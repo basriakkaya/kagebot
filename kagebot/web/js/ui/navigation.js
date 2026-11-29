@@ -45,6 +45,6 @@ export function initNavigation() {
     if (typing || isPostOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
     if (/^[1-7]$/.test(e.key)) setTab(TABS[+e.key - 1]);
     else if (e.key === "/") { e.preventDefault(); if ($("#newsView").hidden) setTab("world"); $("#q").focus(); }
-    else if (e.key.toLowerCase() === "r") $("#syncBtn").click();
+    else if (e.key === "R" && e.shiftKey) $("#syncBtn").click();      // Shift+R: yanlışlıkla tetiklenmesin
   });
 }

@@ -69,8 +69,8 @@ def build_router(app) -> Router:
     # ── yazma ──
     @r.post("/api/refresh")
     def refresh(req: Request):
-        ok = app.sync.refresh_async()
-        return {"ok": ok, "msg": None if ok else "senkron zaten sürüyor"}
+        ok, msg = app.sync.refresh_async()
+        return {"ok": ok, "msg": msg}
 
     @r.post("/api/status-set")
     def status_set(req: Request):

@@ -110,6 +110,12 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertGreater(len(r["sources"]), 10)
 
+    def test_manual_refresh_has_cooldown(self):
+        code, r = self.call("/api/refresh", {})
+        self.assertEqual(code, 200)
+        self.assertFalse(r["ok"])            # setUpClass az önce senkron yaptı
+        self.assertTrue(r["msg"])
+
     def test_bad_input(self):
         self.assertEqual(self.call("/api/news?region=mars")[0], 400)
         self.assertEqual(self.call("/api/nope")[0], 404)

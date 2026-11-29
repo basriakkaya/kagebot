@@ -97,7 +97,7 @@ export function initHeader() {
   $("#syncBtn").addEventListener("click", async () => {
     const r = await api("/api/refresh", {});
     if (r.ok && S.ui === "karanlik") KageParticles.explode();
-    toast(r.ok ? "Senkron başlatıldı" : "Senkron zaten sürüyor");
+    toast(r.ok ? "Senkron başlatıldı" : (r.msg || "Senkron şu an başlatılamadı"));
     poll();
   });
   // senkron sırasında daha sık sor (canlı panel akıcı olsun), boşta saniyede bir
