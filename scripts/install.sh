@@ -65,6 +65,8 @@ rm -rf "$DEST/app.new" && mv "$SRC" "$DEST/app.new"
 rm -rf "$DEST/app" && mv "$DEST/app.new" "$DEST/app"
 VER="$("$PY" -c "import sys; sys.path.insert(0, '$DEST/app'); import kagebot; print(kagebot.__version__)")"
 ok "KageBot v$VER kuruldu → $DEST/app"
+CHECK="$(cd "$DEST/app" && "$PY" -m kagebot --check 2>&1)" || die "Kurulum doğrulanamadı: $CHECK"
+ok "$CHECK"
 
 # ── 3. komut ──
 mkdir -p "$BIN_DIR"

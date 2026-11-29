@@ -1,0 +1,24 @@
+[
+  {"name": "The Hacker News", "url": "https://feeds.feedburner.com/TheHackersNews", "region": "world", "weight": 1.15, "enabled": true},
+  {"name": "BleepingComputer", "url": "https://www.bleepingcomputer.com/feed/", "region": "world", "weight": 1.15, "enabled": true},
+  {"name": "Cybernews", "url": "https://cybernews.com/feed/", "region": "world", "weight": 1.1, "enabled": true},
+  {"name": "The Record", "url": "https://therecord.media/feed", "region": "world", "weight": 1.1, "enabled": true},
+  {"name": "Krebs on Security", "url": "https://krebsonsecurity.com/feed/", "region": "world", "weight": 1.1, "enabled": true},
+  {"name": "SecurityWeek", "url": "https://www.securityweek.com/feed/", "region": "world", "weight": 1.05, "enabled": true},
+  {"name": "Dark Reading", "url": "https://www.darkreading.com/rss.xml", "region": "world", "weight": 1.0, "enabled": true},
+  {"name": "Help Net Security", "url": "https://www.helpnetsecurity.com/feed/", "region": "world", "weight": 0.95, "enabled": true},
+  {"name": "Infosecurity Magazine", "url": "https://www.infosecurity-magazine.com/rss/news/", "region": "world", "weight": 0.95, "enabled": true},
+  {"name": "The Register Security", "url": "https://www.theregister.com/security/headlines.atom", "region": "world", "weight": 0.95, "enabled": true},
+  {"name": "CISA Advisories", "url": "https://www.cisa.gov/cybersecurity-advisories/all.xml", "region": "world", "weight": 1.0, "ig": 0.6, "enabled": true},
+  {"name": "SANS ISC", "url": "https://isc.sans.edu/rssfeed_full.xml", "region": "world", "weight": 0.85, "ig": 0.6, "enabled": true},
+  {"name": "Google News EN", "url": "https://news.google.com/rss/search?q=cyberattack+OR+ransomware+OR+%22data+breach%22+OR+%22zero-day%22+when:2d&hl=en-US&gl=US&ceid=US:en", "region": "world", "weight": 0.9, "enabled": true},
+
+  {"name": "GN: Siber Saldırı", "url": "https://news.google.com/rss/search?q=%22siber+sald%C4%B1r%C4%B1%22+when:3d&hl=tr&gl=TR&ceid=TR:tr", "region": "tr", "weight": 1.0, "enabled": true},
+  {"name": "GN: Veri Sızıntısı", "url": "https://news.google.com/rss/search?q=%22veri+s%C4%B1z%C4%B1nt%C4%B1s%C4%B1%22+OR+%22veri+ihlali%22+when:3d&hl=tr&gl=TR&ceid=TR:tr", "region": "tr", "weight": 1.0, "enabled": true},
+  {"name": "GN: Hacker / Fidye", "url": "https://news.google.com/rss/search?q=hacker+OR+%22fidye+yaz%C4%B1l%C4%B1m%C4%B1%22+OR+ransomware+when:3d&hl=tr&gl=TR&ceid=TR:tr", "region": "tr", "weight": 1.0, "enabled": true},
+  {"name": "GN: USOM / BTK / KVKK", "url": "https://news.google.com/rss/search?q=USOM+OR+%22siber+g%C3%BCvenlik%22+OR+KVKK+when:3d&hl=tr&gl=TR&ceid=TR:tr", "region": "tr", "weight": 0.95, "enabled": true},
+  {"name": "GN: Siber Dolandırıcılık", "url": "https://news.google.com/rss/search?q=%22siber+doland%C4%B1r%C4%B1c%C4%B1l%C4%B1k%22+OR+oltalama+OR+%22siber+operasyon%22+when:3d&hl=tr&gl=TR&ceid=TR:tr", "region": "tr", "weight": 0.95, "enabled": true},
+  {"name": "Siber Bülten", "url": "https://siberbulten.com/feed/", "region": "tr", "weight": 1.05, "enabled": true},
+  {"name": "Webtekno", "url": "https://www.webtekno.com/rss.xml", "region": "tr", "weight": 0.9, "filter": true, "enabled": true},
+  {"name": "ShiftDelete.Net", "url": "https://shiftdelete.net/feed", "region": "tr", "weight": 0.9, "filter": true, "enabled": true}
+]

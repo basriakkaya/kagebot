@@ -105,6 +105,11 @@ class ApiTests(unittest.TestCase):
             urllib.request.urlopen(self.base + "/%2e%2e/%2e%2e/config.py", timeout=5)
         self.assertEqual(cm.exception.code, 404)
 
+    def test_sources_reset_restores_defaults(self):
+        code, r = self.call("/api/sources-reset", {})
+        self.assertEqual(code, 200)
+        self.assertGreater(len(r["sources"]), 10)
+
     def test_bad_input(self):
         self.assertEqual(self.call("/api/news?region=mars")[0], 400)
         self.assertEqual(self.call("/api/nope")[0], 404)

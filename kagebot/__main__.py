@@ -25,8 +25,30 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--port", type=int, help="port (varsayılan 1337)")
     p.add_argument("--home", help="veri klasörü (varsayılan: işletim sisteminin uygulama veri klasörü)")
     p.add_argument("--no-browser", action="store_true", help="tarayıcıyı otomatik açma")
+    p.add_argument("--check", action="store_true", help="kurulumu doğrula (geçici klasörde açılış testi) ve çık")
     p.add_argument("--version", action="version", version=f"KageBot {__version__}")
     return p.parse_args(argv)
+
+
+def self_check() -> int:
+    """Kurulum betikleri bunu çağırır: paket dosyaları eksiksiz mi, uygulama açılabiliyor mu?"""
+    import tempfile
+    from .app import App
+    from .config import DEFAULT_SOURCES_FILE, WEB_DIR
+    missing = [str(p) for p in (DEFAULT_SOURCES_FILE, WEB_DIR / "index.html", WEB_DIR / "js" / "main.js") if not p.is_file()]
+    if missing:
+        print("EKSIK DOSYA:", ", ".join(missing))
+        return 1
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            app = App(home=tmp)
+            n = len(app.sources.all())
+            app.repo.counts_by_region()
+    except Exception as e:
+        print("ACILIS HATASI:", type(e).__name__, e)
+        return 1
+    print(f"KageBot {__version__} kurulumu saglam - {n} varsayilan kaynak")
+    return 0
 
 
 def main(argv=None) -> None:
@@ -37,6 +59,8 @@ def main(argv=None) -> None:
 
     setup_console()
     args = parse_args(argv)
+    if args.check:
+        sys.exit(self_check())
     try:
         print("\033[91m" + BANNER + "\033[0m")
     except Exception:

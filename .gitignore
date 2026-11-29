@@ -8,7 +8,8 @@ dist/
 venv/
 
 # KageBot yerel verileri (normalde işletim sisteminin veri klasöründedir)
-data/
+# Dikkat: yalnızca kök dizindeki data/ — kagebot/data/ (varsayılan kaynaklar) pakete dahildir
+/data/
 *.db
 *.db-wal
 *.db-shm

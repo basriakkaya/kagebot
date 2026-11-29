@@ -126,6 +126,13 @@ try {
 if (-not $Ver -or $LASTEXITCODE -ne 0) { Fail "KageBot paketi yuklenemedi. Python surumu: $(& $Py --version)"; return }
 Ok "KageBot v$Ver kuruldu -> $App"
 
+# uygulamanin gercekten acilabildigini dogrula (eksik dosya, veritabani, kaynak listesi)
+$Check = $null
+Push-Location $App
+try { $Check = (& $Py -m kagebot --check 2>$null | Out-String).Trim() } catch { } finally { Pop-Location }
+if ($LASTEXITCODE -ne 0 -or -not $Check) { Fail "Kurulum dogrulanamadi: $Check"; return }
+Ok $Check
+
 # ---- 3. baslatici + kisayollar -------------------------------------------------
 # .cmd dosyasi ASCII kalir: yollar %LOCALAPPDATA% gibi degiskenlerle yazilir
 $Launcher = Join-Path $Dest "KageBot.cmd"
