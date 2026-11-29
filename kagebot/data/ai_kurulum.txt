@@ -20,7 +20,9 @@ RULES
        $env:KAGEBOT_NO_START="1"; irm https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.ps1 | iex
      If Python is missing on Windows the installer uses winget; accept the prompt. On macOS, if the
      "command line developer tools" dialog appears, click Install and run the installer again afterwards.
-   The installer prints "KageBot X.Y.Z kurulumu saglam - N varsayilan kaynak" when the self-check passes.
+   The installer downloads the latest published release, verifies its SHA-256 (it stops with
+   "SHA-256 dogrulamasi BASARISIZ" if the package was tampered with — never bypass that), and prints
+   "KageBot X.Y.Z kurulumu saglam - N varsayilan kaynak" when the self-check passes.
 
 3) VERIFY (open a NEW terminal window first so the new command is on PATH):
        kagebot --version

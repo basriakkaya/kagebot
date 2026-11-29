@@ -28,6 +28,7 @@ from .services.ranking import RankingService
 from .services.state import AppState
 from .services.sync import SyncService
 from .storage import ItemRepository
+from .storage.secret_store import SecretStore
 
 
 class App:
@@ -43,10 +44,11 @@ class App:
         self.posts = PostService(self.settings, self.http)
         self.images = ImageService(self.repo, self.http, self.paths.images)
         self.sync = SyncService(self.repo, self.sources, self.settings, self.ranking, self.state, self.http)
-        self.integrations = IntegrationStore(self.paths.integrations)
+        self.secrets = SecretStore(self.paths.home)              # token/webhook/anahtar: işletim sistemi kasası
+        self.integrations = IntegrationStore(self.paths.integrations, self.secrets)
         self.notify = NotifyService(self.integrations, self.repo, self.http, self.settings, self.ranking,
                                     self.images, self.state)
-        self.cve = CveService(self.paths.db, self.paths.watchlist, self.http, self.state)
+        self.cve = CveService(self.paths.db, self.paths.watchlist, self.http, self.state, self.secrets)
         self.cve.notify, self.notify.cve = self.notify, self.cve
         self.sync.after_refresh.append(self._after_sync)
         self.router = build_router(self)

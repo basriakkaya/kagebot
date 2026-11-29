@@ -85,3 +85,6 @@
 @media (max-width:960px){.cve-top,.int-grid{grid-template-columns:1fr}.cve-tbl .cve-d{min-width:240px}}
 @media (max-width:640px){.cve-stats{grid-template-columns:1fr 1fr}.int-grid .form-grid{grid-template-columns:1fr}.deliv div{grid-template-columns:70px 1fr}.deliv .ago{display:none}}
 #cveKev{--c:var(--crit);cursor:pointer}
+.vault-note{margin:0 0 14px;padding:10px 14px;border:1px solid var(--line2);font:500 12px var(--mono);color:var(--dim)}
+.vault-note.ok{border-color:#1f4d33;color:#7ee2a8}
+.vault-note.warn{border-color:#5a3d00;color:#ffcf66}

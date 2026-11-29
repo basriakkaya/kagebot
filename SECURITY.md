@@ -11,9 +11,10 @@ nasıl koruduğunu, bilinen sınırları ve bir açığı nasıl bildireceğini 
 | **DNS rebinding** (kendi alan adını 127.0.0.1'e çeviren site) | API yanıtlarını okumak | `Host` başlığı yalnızca `127.0.0.1`, `localhost`, `::1` olabilir; aksi halde `421`. |
 | Başka sitenin KageBot'u **çerçeve içine alması** (clickjacking) ya da `<img>/<script>` ile veri okuması | Seni kandırıp tıklatmak, veri sızdırmak | `Content-Security-Policy: frame-ancestors 'none'`, `X-Frame-Options: DENY`, `Cross-Origin-Resource-Policy: same-origin`. |
 | **Kötü niyetli bir RSS akışı** | `javascript:` bağlantısıyla XSS, HTML enjeksiyonu, XML entity bombası | Bağlantılar sunucuda ve arayüzde yalnızca `http(s)` ise kabul edilir. Arayüzde dış metin her zaman kaçışlanır (`esc`), CSP `script-src 'self'` (satır içi script yok). Entity tanımı (`<!ENTITY`) içeren XML ayrıştırılmaz. |
-| **Haber sayfası / görsel adresi** üzerinden SSRF | KageBot'a yerel ağdaki bir adrese (modem, `169.254.169.254` bulut meta verisi, `127.0.0.1` servisleri) istek attırmak | Habere bağlı her istek (sayfa, görsel) dış dünyadaki bir adrese gitmek zorunda: DNS çözümlemesi sonucu özel/loopback/link-local/rezerve adresler engellenir ve **her yönlendirme adımı** yeniden doğrulanır. Görsel yanıtları imza baytlarıyla doğrulanır (JPEG/PNG/GIF/WEBP), boyut sınırlıdır. |
+| **Haber sayfası / görsel adresi** üzerinden SSRF ve **DNS rebinding** | KageBot'a yerel ağdaki bir adrese (modem, `169.254.169.254` bulut meta verisi, `127.0.0.1` servisleri) istek attırmak | Habere bağlı her istekte ad **bir kez** çözülür, dönen adreslerin hiçbiri özel/loopback/link-local/rezerve olamaz ve bağlantı **tam o doğrulanan IP'ye** kurulur (HTTPS'te sertifika yine alan adına göre doğrulanır). Denetim ile bağlantı arasında DNS değişse bile etkisi olmaz. **Her yönlendirme adımı** aynı denetimden geçer. Görsel yanıtları imza baytlarıyla doğrulanır, boyut sınırlıdır. |
 | **Yerel ağdaki** başka bir cihaz | Parolasız API'ye erişmek | Sunucu yalnızca `127.0.0.1`'e bağlanır. Ayarlardan ya da `--host` ile başka bir adres verilse bile `KAGEBOT_ALLOW_REMOTE=1` olmadan yine `127.0.0.1` kullanılır. |
-| Bilgisayardaki **başka bir kullanıcı** | Telegram token'ını, Discord webhook'unu, kapatma anahtarını okumak | `integrations.json`, `cve_watchlist.json`, `kagebot.run` dosyaları `0600` izinle yazılır (macOS/Linux). Windows'ta kullanıcı profil klasörü zaten yalnızca o kullanıcıya açıktır. |
+| Bilgisayardaki **başka bir kullanıcı** ya da diski kopyalayan biri | Telegram token'ını, Discord webhook'unu, NVD anahtarını, kapatma anahtarını okumak | Gizli bilgiler işletim sisteminin kasasında **şifreli** durur: Windows **DPAPI** (kullanıcıya bağlı), macOS **Anahtar Zinciri**, Linux **Secret Service** (GNOME Keyring / KWallet). Gizli değer hiçbir komut satırı argümanında geçmez (stdin). Kasa yoksa (masaüstü oturumu olmayan Linux) `0600` izinli dosyaya düşülür ve arayüz bunu açıkça gösterir. Eski sürümün düz metin değerleri ilk açılışta kasaya taşınır, ayar dosyasından silinir. `kagebot.run` ve diğer ayar dosyaları `0600`. |
+| **Kurulum paketinin değiştirilmesi** (aktarım sırasında, sahte ayna, deponun ana dalına kötü kod) | Bilgisayarına değiştirilmiş KageBot kurdurmak | Kurulum betikleri ana daldan değil, **yayımlanmış sürümden** kurar. Her sürüm GitHub Actions'ta testlerden geçip derlenir; `SHA256SUMS` yayımlanır ve **Sigstore kaynak kanıtı** (build provenance) eklenir. Betik paketi indirip **SHA-256'yı doğrular**, eşleşmezse durur; `gh` kuruluysa kaynak kanıtını da doğrular. Her sürümden sonra CI, kurulumu Windows / macOS / Linux'ta gerçekten çalıştırıp doğrular. |
 | **Telegram'da bota yazan yabancı** | Komutlarla haber/CVE listesi almak | Komutlara yalnızca ayarlı sohbet kimlikleri yanıt alır; yabancılara sadece kendi sohbet kimlikleri söylenir. |
 
 ## Diğer önlemler
@@ -26,12 +27,26 @@ nasıl koruduğunu, bilinen sınırları ve bir açığı nasıl bildireceğini 
 - **Kapatma:** `kagebot kapat` isteği, yalnızca veri klasöründeki rastgele anahtarı bilen tarafından yapılabilir (sabit zamanlı karşılaştırma).
 - **Testler:** `tests/test_security.py` ve `tests/test_api.py` (CSRF, DNS rebinding, başlıklar, SSRF yönlendirme, XML, izinler) her değişiklikte macOS / Windows / Linux CI'da çalışır.
 
-## Bilinen sınırlar
+## Kalan risk ve senin yapabileceklerin
 
-- **Kurulum komutu** (`curl … | bash`, `irm … | iex`) GitHub'daki `main` dalından indirir; GitHub hesabının ya da deponun ele geçirilmesi kurulumu etkiler. Daha sıkı güvenlik istiyorsan önce betiği indirip oku, sonra çalıştır.
-- **Veriler şifrelenmez:** veri klasörü işletim sistemi kullanıcı izinleriyle korunur (disk şifrelemesi önerilir).
-- **SSRF denetimi ile bağlantı arasında** kısa bir DNS yeniden çözümleme penceresi vardır (TOCTOU); saldırganın haber sitesinin DNS'ini kontrol etmesini gerektirir.
-- **Yerel yapay zekâ (Ollama)** adresi kullanıcı tarafından ayarlanır ve bilerek yerel bir servise gider.
+Yazılımla tamamen kapatılamayan, ama etkisi en aza indirilmiş noktalar:
+
+- **İlk güven (bootstrap):** Tek satırlık komut kurulum betiğini GitHub'dan indirir. Betik paketi doğrular, ama betiğin
+  kendisine GitHub'ın TLS'i üzerinden güvenilir. Daha sıkı istersen betiği de doğrulayarak kur:
+  ```bash
+  curl -fsSLO https://github.com/basriakkaya/kagebot/releases/latest/download/install.sh
+  curl -fsSLO https://github.com/basriakkaya/kagebot/releases/latest/download/SHA256SUMS
+  sha256sum -c --ignore-missing SHA256SUMS          # macOS: shasum -a 256 -c --ignore-missing SHA256SUMS
+  gh attestation verify install.sh -R basriakkaya/kagebot   # isteğe bağlı: GitHub Actions'ta derlendiğinin kanıtı
+  bash install.sh
+  ```
+- **GitHub hesabı:** Deponun sahibi hesabın ele geçirilmesi her yazılım için en büyük tedarik zinciri riskidir.
+  GitHub'da **iki adımlı doğrulama** (tercihen güvenlik anahtarı / passkey) açık olmalı.
+- **Linux'ta kasa:** Masaüstü oturumu yoksa (sunucu) gizli bilgiler şifresiz ama `0600` dosyada kalır; arayüz bunu uyarır.
+- **Vekil sunucu (proxy):** Sistem proxy'si tanımlıysa adı proxy çözdüğü için IP sabitleme yapılamaz; adres ve
+  yönlendirme denetimi yine yapılır.
+- **Haber veritabanı** (haber başlıkları, CVE'ler) şifrelenmez; gizli bilgi içermez. Disk şifrelemesi önerilir.
+- **Yerel yapay zekâ (Ollama)** adresi bilerek yerel bir servise gider; kullanıcı ayarıdır.
 - **Haber görselleri** haber sitelerine aittir; paylaşım hakkı kullanıcının sorumluluğundadır.
 
 ## Açık bildirme
@@ -48,6 +63,9 @@ KageBot is a local-only app (UI on `127.0.0.1`). Protections: CSRF (custom `X-Ka
 `Origin`/`Sec-Fetch-Site` + JSON only, no CORS), DNS-rebinding (`Host` allow-list → 421), clickjacking/CORP/CSP
 (`script-src 'self'`, `frame-ancestors 'none'`), SSRF for news pages/images (public addresses only, every redirect
 re-validated, image magic-byte check), XML entity rejection, `http(s)`-only links, loopback-only binding unless
-`KAGEBOT_ALLOW_REMOTE=1`, `0600` secret files, masked secrets in the API, parameterised SQL, no third-party
-dependencies. Known limits: installer pulls from `main`; data at rest is not encrypted; small DNS TOCTOU window.
+`KAGEBOT_ALLOW_REMOTE=1`, secrets in the OS vault (Windows DPAPI, macOS Keychain, Linux Secret Service; `0600` file
+fallback), DNS-pinned connections for article/image fetches (no rebinding/TOCTOU), installers that install only
+published releases and verify SHA-256 (+ Sigstore build provenance with `gh`), post-release install tests on all three
+OSes, masked secrets in the API, parameterised SQL, no third-party dependencies. Residual: bootstrap trust in GitHub TLS
+for the one-liner (verify `install.sh` manually if you prefer) and the maintainer's GitHub account (2FA).
 Report vulnerabilities privately via GitHub Security Advisories.

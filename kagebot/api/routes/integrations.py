@@ -10,7 +10,8 @@ def register(r: Router, app) -> None:
     @r.get("/api/integrations")
     def integrations(req: Request):
         return {**app.integrations.public(), "deliveries": app.repo.recent_deliveries(25),
-                "chats": list(app.notify.seen_chats.values())}
+                "chats": list(app.notify.seen_chats.values()),
+                "vault": {"label": app.secrets.label, "encrypted": app.secrets.encrypted}}
 
     @r.post("/api/integrations")
     def integrations_save(req: Request):

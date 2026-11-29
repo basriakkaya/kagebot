@@ -284,13 +284,18 @@ kur, `ollama pull qwen2.5:7b`, Ayarlar'da **Yerel AI**'yı aç → **Ollama bağ
 | **Verilerin** | `~/Library/Application Support/KageBot` (Linux: `~/.local/share/kagebot`) | `%APPDATA%\KageBot` |
 
 Veri klasöründe: `kagebot.db` (haberler, CVE'ler, gönderim kaydı), `settings.json`, `sources.json`,
-`integrations.json` (Telegram token, Discord webhook), `cve_watchlist.json`, `images/` (görsel önbelleği), `kagebot.log`.
+`integrations.json` (bildirim ayarları), `secrets.json` (Windows'ta DPAPI ile şifreli gizli bilgiler), `cve_watchlist.json`, `images/` (görsel önbelleği), `kagebot.log`.
+
+**Gizli bilgiler:** Telegram token'ı, Discord webhook'u ve NVD anahtarı işletim sisteminin kasasında şifreli durur
+(Windows DPAPI, macOS Anahtar Zinciri, Linux Secret Service). **07 Entegrasyonlar** sekmesinin üstündeki kilitli satır
+hangi kasanın kullanıldığını gösterir.
 
 **Gizlilik:** KageBot yalnızca haber kaynaklarına, Bing News RSS'e (görsel eşleştirme), NVD/CISA/FIRST'e (CVE)
 ve senin açtığın Telegram/Discord'a bağlanır. Token ve webhook arayüzde maskeli görünür, başka hiçbir yere gönderilmez.
 Arayüz yalnızca `127.0.0.1` üzerinden açılır.
 
-- **Güncelleme:** kurulum komutunu tekrar çalıştır → `kage yeniden`. Veriler korunur.
+- **Güncelleme:** kurulum komutunu tekrar çalıştır → `kage yeniden`. Veriler korunur. Betik en son yayımlanmış sürümü
+  indirir ve SHA-256 ile doğrular; belirli bir sürüm için `KAGEBOT_VERSION=3.2.0`. Güvenlik ayrıntıları: [SECURITY.md](../SECURITY.md)
 - **Kaldırma:** `kage kapat`; macOS/Linux'ta `~/.kagebot`, `~/.local/bin/kagebot`, `~/.local/bin/kage` ve masaüstü
   kısayolunu, Windows'ta `%LOCALAPPDATA%\KageBot` ve kısayolları sil. Verileri de silmek için veri klasörünü sil.
 

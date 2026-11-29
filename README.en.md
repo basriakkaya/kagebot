@@ -45,7 +45,8 @@ curl -fsSL https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/in
 irm https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.ps1 | iex
 ```
 
-The installer finds Python 3.9+ (on Windows it installs it with `winget` if missing), downloads KageBot, runs a
+The installers install only **published releases** and verify the package's **SHA-256** (and the Sigstore build
+provenance when `gh` is available); pin a version with `KAGEBOT_VERSION=3.2.0`. The installer finds Python 3.9+ (on Windows it installs it with `winget` if missing), downloads KageBot, runs a
 self-check, adds the `kagebot` command (short form: `kage`) and a desktop shortcut. Then, in a **new** terminal:
 
 | Command | Alias | What it does |
@@ -127,7 +128,7 @@ kagebot/
 └── app.py       composition root
 ```
 
-77 tests (unit + end-to-end against a real server), CI on macOS / Windows / Linux × Python 3.9 / 3.13.
+85 tests (unit + end-to-end against a real server), CI on macOS / Windows / Linux × Python 3.9 / 3.13.
 
 ## Contributing
 

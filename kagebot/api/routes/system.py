@@ -20,7 +20,8 @@ def register(r: Router, app) -> None:
 
     @r.get("/api/info")
     def info(req: Request):
-        return {"version": __version__, "data_dir": str(app.paths.home), "platform": app.platform}
+        return {"version": __version__, "data_dir": str(app.paths.home), "platform": app.platform,
+                "secrets": {"backend": app.secrets.backend, "label": app.secrets.label, "encrypted": app.secrets.encrypted}}
 
     @r.get("/api/ai-prompt")
     def ai_prompt(req: Request):

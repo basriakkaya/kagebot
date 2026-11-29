@@ -27,6 +27,11 @@ function fill() {
   $("#auKw").value = a.keywords.join(", "); $("#auMax").value = a.max_per_sync;
   $("#cvOn").checked = c.enabled; $("#cvMin").value = c.min_cvss; $("#cvKev").checked = c.kev_always;
   renderChats(cfg.chats || []);
+  const v = cfg.vault || {};
+  $("#vaultNote").className = "vault-note " + (v.encrypted ? "ok" : "warn");
+  $("#vaultNote").textContent = v.encrypted
+    ? `🔒 Token ve webhook adresleri bu bilgisayarda şifreli saklanıyor: ${v.label}. Arayüzde maskeli görünür, başka yere gönderilmez.`
+    : `⚠ Bu sistemde şifreli kasa bulunamadı; token ve webhook yalnızca senin okuyabileceğin bir dosyada (0600) duruyor. Linux'ta GNOME Keyring / KWallet kurulursa otomatik şifrelenir.`;
   $("#deliveries").innerHTML = (cfg.deliveries || []).length
     ? cfg.deliveries.map(x => `<div><span class="t">${esc(x.target)}</span><span class="${x.ok ? "" : "err"}" title="${esc(x.info || "")}">${x.ok ? "" : "✕ "}${esc(x.title)}</span><span class="ago">${agoLong(x.at)}</span></div>`).join("")
     : `<div><span></span><span class="hint" style="margin:0">Henüz gönderim yok.</span></div>`;

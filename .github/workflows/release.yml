@@ -1,0 +1,88 @@
+name: release
+
+# Sürüm etiketi (v3.2.0 gibi) gönderildiğinde: testler → paket → SHA-256 → kaynak kanıtı (Sigstore) → GitHub sürümü.
+# Kurulum betikleri yalnızca buradan çıkan, özeti doğrulanmış paketi kurar.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write        # sürüm ve dosyalarını oluşturmak için
+  id-token: write        # Sigstore imzası (OIDC)
+  attestations: write    # GitHub kaynak kanıtı (build provenance)
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Etiket ile sürüm numarası aynı mı
+        run: |
+          VER="$(python -c 'import kagebot; print(kagebot.__version__)')"
+          test "v$VER" = "$GITHUB_REF_NAME" || { echo "etiket $GITHUB_REF_NAME ama kod sürümü $VER"; exit 1; }
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Testler
+        env:
+          KAGEBOT_SECRET_BACKEND: file
+        run: python -m unittest discover -s tests -t . -v
+
+      - name: Paket ve özet
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix="kagebot-$VER/" -o dist/kagebot.zip "$GITHUB_REF_NAME"
+          cp scripts/install.sh scripts/install.ps1 dist/
+          cd dist && sha256sum kagebot.zip install.sh install.ps1 > SHA256SUMS && cat SHA256SUMS
+
+      - name: Kaynak kanıtı (bu paket bu depodan, bu etiketten derlendi)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/kagebot.zip
+            dist/install.sh
+            dist/install.ps1
+
+      - name: GitHub sürümü
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/kagebot.zip dist/SHA256SUMS dist/install.sh dist/install.ps1 \
+            --title "KageBot $VER" \
+            --notes "Kurulum: README → Hızlı kurulum. Paket SHA-256 ile doğrulanır; kaynak kanıtı: \`gh attestation verify kagebot.zip -R ${GITHUB_REPOSITORY}\`" \
+            --verify-tag
+
+  # Yayımlanan sürümü her işletim sisteminde gerçek kurulum betiğiyle kur ve doğrula
+  verify-install:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      KAGEBOT_NO_START: "1"
+      KAGEBOT_SECRET_BACKEND: file
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Kur (macOS / Linux)
+        if: runner.os != 'Windows'
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/install.sh" | KAGEBOT_VERSION="$VER" bash
+          ~/.local/bin/kagebot --version
+          ~/.local/bin/kagebot --check
+      - name: Kur (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:KAGEBOT_VERSION = $env:GITHUB_REF_NAME.TrimStart("v")
+          irm "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:GITHUB_REF_NAME/install.ps1" | iex
+          & "$env:LOCALAPPDATA\KageBot\KageBot.cmd" --check
+          if ($LASTEXITCODE -ne 0) { exit 1 }

@@ -134,8 +134,9 @@ def match_watch(term: str, rec: dict) -> bool:
 
 
 class CveService:
-    def __init__(self, db_path: Path, watch_path: Path, http: HttpClient, state=None):
+    def __init__(self, db_path: Path, watch_path: Path, http: HttpClient, state=None, secrets=None):
         self.repo, self.http, self.state = CveRepository(db_path), http, state
+        self.secrets = secrets                     # NVD API anahtarı işletim sistemi kasasında
         self.file = JsonFile(watch_path, private=True)   # NVD API anahtarı içerebilir
         self._lock = threading.Lock()
         self._wake = threading.Event()
@@ -148,9 +149,24 @@ class CveService:
 
     # ── izleme listesi ──
     def config(self) -> dict:
-        d = {**DEFAULT_WATCH, **self.file.read({})}
+        raw = self.file.read({})
+        if self.secrets is not None:
+            if raw.get("nvd_key"):                 # eski sürüm: düz metin → kasaya taşı
+                self.secrets.set("nvd.key", raw["nvd_key"])
+                raw["nvd_key"] = ""
+                self.file.write(raw)
+        d = {**DEFAULT_WATCH, **raw}
         d["items"] = [w for w in d["items"] if isinstance(w, dict) and w.get("term")]
+        if self.secrets is not None:
+            d["nvd_key"] = self.secrets.get("nvd.key")
         return d
+
+    def _save(self, d: dict) -> None:
+        d = dict(d)
+        if self.secrets is not None:
+            self.secrets.set("nvd.key", d.get("nvd_key", ""))
+            d["nvd_key"] = ""
+        self.file.write(d)
 
     def public_config(self) -> dict:
         d = self.config()
@@ -176,7 +192,7 @@ class CveService:
             d["days"] = max(1, min(MAX_WINDOW_DAYS, int(patch["days"])))
         if "nvd_key" in patch and not str(patch["nvd_key"]).startswith("•"):
             d["nvd_key"] = str(patch["nvd_key"]).strip()[:80]
-        self.file.write(d)
+        self._save(d)
         return self.public_config()
 
     # ── tarama ──
@@ -266,7 +282,7 @@ class CveService:
             self._refresh_epss()
             d = self.config()
             d["cursor"], d["last_scan"] = cursor, now
-            self.file.write(d)
+            self._save(d)
             log(f"CVE taraması bitti: +{stats['new']} yeni, {stats['updated']} güncellendi")
             if self.state and stats["new"]:
                 self.state.push_event(f"CVE takibi · +{stats['new']} yeni CVE (izlenen firmalar)", "crit")

@@ -5,7 +5,8 @@
 #
 #  Ne yapar:
 #   1. Python 3.9+ var mı bakar (macOS'ta yoksa Apple'ın geliştirici araçlarını açar)
-#   2. Son sürümü GitHub'dan zip olarak indirir  → ~/.kagebot/app
+#   2. Son SÜRÜMÜ (GitHub Releases) indirir, SHA-256 özetini doğrular → ~/.kagebot/app
+#      (gh kuruluysa ve oturum açıksa Sigstore kaynak kanıtını da doğrular)
 #   3. "kagebot" komutunu ekler                 → ~/.local/bin/kagebot
 #   4. macOS'ta masaüstüne KageBot.command kısayolu koyar
 #  Verilerin (haberler, ayarlar) ayrı klasördedir; tekrar çalıştırmak güvenli günceller.
@@ -13,10 +14,17 @@
 set -euo pipefail
 
 REPO="basriakkaya/kagebot"
-BRANCH="${KAGEBOT_BRANCH:-main}"
 DEST="${KAGEBOT_DIR:-$HOME/.kagebot}"
 BIN_DIR="$HOME/.local/bin"
-ZIP_URL="${KAGEBOT_ZIP_URL:-https://github.com/$REPO/archive/refs/heads/$BRANCH.zip}"
+# Varsayılan: en son yayımlanmış sürüm. Belirli sürüm: KAGEBOT_VERSION=3.2.0
+# Geliştirme dalı (doğrulanmaz, önerilmez): KAGEBOT_BRANCH=main
+if [ -n "${KAGEBOT_BRANCH:-}" ]; then
+  ZIP_URL="https://github.com/$REPO/archive/refs/heads/$KAGEBOT_BRANCH.zip"; SUMS_URL=""
+elif [ -n "${KAGEBOT_VERSION:-}" ]; then
+  BASE="https://github.com/$REPO/releases/download/v${KAGEBOT_VERSION#v}"; ZIP_URL="$BASE/kagebot.zip"; SUMS_URL="$BASE/SHA256SUMS"
+else
+  BASE="https://github.com/$REPO/releases/latest/download"; ZIP_URL="$BASE/kagebot.zip"; SUMS_URL="$BASE/SHA256SUMS"
+fi
 RED=$'\033[91m'; GRN=$'\033[92m'; DIM=$'\033[2m'; RST=$'\033[0m'
 
 say()  { printf "%s▸%s %s\n" "$RED" "$RST" "$*"; }
@@ -52,8 +60,33 @@ ok "Python: $("$PY" --version 2>&1)"
 # ── 2. indir ──
 command -v curl >/dev/null 2>&1 || die "curl gerekli."
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-say "KageBot indiriliyor ($BRANCH)…"
-curl -fsSL "$ZIP_URL" -o "$TMP/kagebot.zip" || die "İndirme başarısız. İnternet bağlantını kontrol et."
+if [ -n "${KAGEBOT_BRANCH:-}" ]; then WHAT="dal: $KAGEBOT_BRANCH"
+elif [ -n "${KAGEBOT_VERSION:-}" ]; then WHAT="v${KAGEBOT_VERSION#v}"
+else WHAT="son sürüm"; fi
+say "KageBot indiriliyor ($WHAT)…"
+curl -fsSL --proto '=https' --tlsv1.2 "$ZIP_URL" -o "$TMP/kagebot.zip" || die "İndirme başarısız. İnternet bağlantını kontrol et."
+
+# ── bütünlük: SHA-256 (+ varsa Sigstore kaynak kanıtı) ──
+if [ -n "$SUMS_URL" ]; then
+  curl -fsSL --proto '=https' --tlsv1.2 "$SUMS_URL" -o "$TMP/SHA256SUMS" || die "Özet dosyası (SHA256SUMS) indirilemedi."
+  "$PY" - "$TMP/kagebot.zip" "$TMP/SHA256SUMS" <<'PYEOF' || die "SHA-256 doğrulaması BAŞARISIZ: paket değiştirilmiş olabilir, kurulum durduruldu."
+import hashlib, sys
+got = hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest()
+want = next((l.split()[0] for l in open(sys.argv[2]) if l.strip().endswith("kagebot.zip")), "")
+sys.exit(0 if want and got == want else 1)
+PYEOF
+  ok "SHA-256 doğrulandı"
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
+    if gh attestation verify "$TMP/kagebot.zip" -R "$REPO" >/dev/null 2>&1; then
+      ok "Kaynak kanıtı doğrulandı (GitHub Actions, $REPO)"
+    else
+      die "Kaynak kanıtı doğrulanamadı: paket bu depodan derlenmemiş olabilir, kurulum durduruldu."
+    fi
+  fi
+else
+  say "Uyarı: geliştirme dalı kuruluyor; paket doğrulanmadı."
+fi
+
 "$PY" - "$TMP/kagebot.zip" "$TMP/x" <<'PYEOF'
 import sys, zipfile
 zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])

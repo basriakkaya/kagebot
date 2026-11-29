@@ -1,13 +1,17 @@
 """Yeniden deneyen, sertifika sorunlarına dayanıklı küçük HTTP istemcisi (yalnızca stdlib)."""
 from __future__ import annotations
 
+import http.client
+import ipaddress
 import json
 import os
+import socket
 import ssl
 import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 from .. import __version__
 
@@ -49,11 +53,81 @@ class _PublicOnlyRedirect(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _public_ip(ip: str) -> bool:
+    a = ipaddress.ip_address(ip.split("%")[0])
+    return not (a.is_private or a.is_loopback or a.is_link_local or a.is_reserved or a.is_multicast or a.is_unspecified)
+
+
+def resolve_public(host: str, port: int) -> list[tuple]:
+    """Adı bir kez çözer; dönen adreslerden biri bile yerel/özel ise reddeder. Bağlantı yalnızca bu
+    listedeki adreslere kurulur → denetim ile bağlantı arasında DNS değişse de (rebinding) etkisi olmaz."""
+    if not host or host == "localhost" or host.endswith(".local"):
+        raise BlockedURL(f"yerel ad engellendi: {host}")
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if not infos:
+        raise BlockedURL(f"çözülemedi: {host}")
+    for info in infos:
+        if not _public_ip(info[4][0]):
+            raise BlockedURL(f"yerel adrese çözülen ad engellendi: {host} → {info[4][0]}")
+    return [(info[0], info[4]) for info in infos]
+
+
+def _pinned_socket(host: str, port: int, timeout, source_address) -> socket.socket:
+    last: Exception | None = None
+    for family, addr in resolve_public(host, port):
+        try:
+            sock = socket.socket(family, socket.SOCK_STREAM)
+            if timeout is not None and timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
+                sock.settimeout(timeout)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(addr)
+            return sock
+        except OSError as e:
+            last = e
+            try:
+                sock.close()
+            except Exception:
+                pass
+    raise last or OSError("bağlanılamadı")
+
+
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = _pinned_socket(self.host, self.port, self.timeout, self.source_address)
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    def connect(self):
+        sock = _pinned_socket(self.host, self.port, self.timeout, self.source_address)
+        self.sock = self._context.wrap_socket(sock, server_hostname=self.host)   # sertifika alan adına göre
+
+
+class _PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        return self.do_open(_PinnedHTTPConnection, req)
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        return self.do_open(_PinnedHTTPSConnection, req, context=self._context)
+
+
+def _public_opener(ctx: ssl.SSLContext) -> urllib.request.OpenerDirector:
+    """Haberden gelen adresler için açıcı. Sistem vekil sunucusu (proxy) tanımlıysa ad çözümlemesini vekil yapar;
+    o durumda bağlantı sabitlenemez, yalnızca adres ve her yönlendirme doğrulanır."""
+    proxies = urllib.request.getproxies()
+    if proxies.get("http") or proxies.get("https"):
+        return urllib.request.build_opener(_PublicOnlyRedirect(), urllib.request.HTTPSHandler(context=ctx))
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _PinnedHTTPHandler(),
+                                       _PinnedHTTPSHandler(context=ctx), _PublicOnlyRedirect())
+
+
 class HttpClient:
     def __init__(self, timeout: float = 20, tries: int = 2, backoff: float = 2.0):
         self.timeout, self.tries, self.backoff = timeout, tries, backoff
         self.ctx = _ssl_context()
-        self._public = urllib.request.build_opener(_PublicOnlyRedirect(), urllib.request.HTTPSHandler(context=self.ctx))
+        self._public = _public_opener(self.ctx)
 
     def get(self, url: str, accept: str = "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8",
             max_bytes: int = 20 * 1024 * 1024, public_only: bool = False) -> bytes:
@@ -134,20 +208,11 @@ def multipart(fields: dict, files: dict) -> tuple[bytes, str]:
 
 def is_public_http_url(url: str) -> bool:
     """Yalnızca dış dünyadaki http(s) adreslerine izin ver (yerel ağ / localhost'a istek atma)."""
-    import ipaddress
-    import socket
-    from urllib.parse import urlparse
     try:
         u = urlparse(url)
         if u.scheme not in ("http", "https") or not u.hostname:
             return False
-        host = u.hostname
-        if host in ("localhost",) or host.endswith(".local"):
-            return False
-        for info in socket.getaddrinfo(host, None):
-            ip = ipaddress.ip_address(info[4][0])
-            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
-                return False
+        resolve_public(u.hostname, u.port or (443 if u.scheme == "https" else 80))
         return True
     except Exception:
         return False

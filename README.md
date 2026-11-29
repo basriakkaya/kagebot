@@ -27,6 +27,9 @@ Tamamen **senin bilgisayarında** çalışır · hesap ve bulut yok · yalnızca
 
 ## ⚡ Hızlı kurulum
 
+> 🔒 Kurulum betikleri yalnızca **yayımlanmış sürümü** kurar ve paketin **SHA-256** özetini doğrular (`gh` kuruluysa
+> Sigstore kaynak kanıtını da). Belirli sürüm: `KAGEBOT_VERSION=3.2.0`. Betiği de doğrulayarak kurmak: [SECURITY.md](SECURITY.md#kalan-risk-ve-senin-yapabileceklerin)
+>
 > 🤖 **Yapay zekâ ile kur:** [docs/AI_KURULUM.md](docs/AI_KURULUM.md) içindeki metni kopyalayıp komut çalıştırabilen
 > bir asistana (Claude, ChatGPT, Gemini, Copilot, Cursor…) yapıştır; kurar, doğrular, sonucu söyler.
 
@@ -167,8 +170,9 @@ kagebot/
 ```
 
 - Sıfır harici bağımlılık (Python standart kütüphanesi + düz JavaScript)
-- Güvenlik: CSRF ve DNS rebinding koruması, CSP, SSRF korumalı görsel indirme, yalnızca 127.0.0.1 — ayrıntılar [SECURITY.md](SECURITY.md)
-- 77 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
+- Güvenlik: CSRF ve DNS rebinding koruması, CSP, IP sabitlemeli SSRF koruması, gizli bilgiler işletim sistemi kasasında
+  (DPAPI / Anahtar Zinciri / Secret Service), yalnızca 127.0.0.1, kurulumda SHA-256 + Sigstore doğrulaması — [SECURITY.md](SECURITY.md)
+- 85 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
 
 ## Sorun giderme
 

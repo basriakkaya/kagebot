@@ -218,18 +218,42 @@ def _mask(v: str) -> str:
 
 
 class IntegrationStore:
-    """Bildirim ayarları. Gizli alanlar (bot token, webhook) API'den maskeli döner, dosyada açık durur
-    (yerel kullanıcı klasöründe; başka bir yere gönderilmez)."""
+    """Bildirim ayarları. Gizli alanlar (bot token, webhook) işletim sistemi kasasında (SecretStore) durur;
+    integrations.json'da yalnızca ayarlar kalır. API'den maskeli döner. Eski sürümün dosyaya yazdığı düz
+    metin değerler ilk okumada kasaya taşınıp dosyadan silinir."""
 
-    def __init__(self, path: Path):
-        self.file = JsonFile(path, private=True)       # bot token ve webhook içerir
+    def __init__(self, path: Path, secrets=None):
+        self.file = JsonFile(path, private=True)
+        self.secrets = secrets                     # None: eski davranış (dosyada, 0600) — testler için
+
+    @staticmethod
+    def _key(sec: str, key: str) -> str:
+        return f"{sec}.{key}"
+
+    def _migrate(self, raw: dict) -> dict:
+        moved = False
+        for sec, key in SECRET_FIELDS:
+            val = (raw.get(sec) or {}).get(key) if isinstance(raw.get(sec), dict) else None
+            if val and not str(val).startswith(MASK):
+                self.secrets.set(self._key(sec, key), str(val))
+                raw[sec][key] = ""
+                moved = True
+        if moved:
+            self.file.write(raw)
+            log("gizli bilgiler güvenli kasaya taşındı:", self.secrets.label)
+        return raw
 
     def get(self) -> dict:
         raw = self.file.read({})
+        if self.secrets is not None:
+            raw = self._migrate(raw)
         out = {}
         for sec, defaults in DEFAULT_INTEGRATIONS.items():
             cur = raw.get(sec) if isinstance(raw.get(sec), dict) else {}
             out[sec] = {k: cur.get(k, v) for k, v in defaults.items()}
+        if self.secrets is not None:
+            for sec, key in SECRET_FIELDS:
+                out[sec][key] = self.secrets.get(self._key(sec, key))
         return out
 
     def public(self) -> dict:
@@ -272,5 +296,9 @@ class IntegrationStore:
         if d["auto"]["min_severity"] not in SEVERITY_ORDER:
             d["auto"]["min_severity"] = "YÜKSEK"
         d["auto"]["regions"] = [r for r in d["auto"]["regions"] if r in ("world", "tr")] or ["world", "tr"]
+        if self.secrets is not None:               # gizli alanlar kasaya, dosyada boş
+            for sec, key in SECRET_FIELDS:
+                self.secrets.set(self._key(sec, key), d[sec][key])
+                d[sec][key] = ""
         self.file.write(d)
         return self.public()

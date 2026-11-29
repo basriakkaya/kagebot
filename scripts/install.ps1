@@ -4,7 +4,8 @@
 #
 #  Ne yapar:
 #   1. Python 3.9+ var mi bakar; yoksa winget ile kullanici kapsaminda kurar
-#   2. Son surumu GitHub'dan indirir     -> %LOCALAPPDATA%\KageBot\app
+#   2. Son SURUMU (GitHub Releases) indirir, SHA-256 ozetini dogrular -> %LOCALAPPDATA%\KageBot\app
+#      (gh kuruluysa ve oturum aciksa Sigstore kaynak kanitini da dogrular)
 #   3. Masaustu + Baslat menusu kisayolu ekler (KageBot)
 #  Veriler (haberler, ayarlar) %APPDATA%\KageBot icinde kalir; tekrar calistirmak guvenle gunceller.
 #  Yonetici yetkisi gerekmez.
@@ -18,10 +19,19 @@ $ProgressPreference = "SilentlyContinue"   # Invoke-WebRequest'i cok hizlandirir
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 
 $Repo   = "basriakkaya/kagebot"
-$Branch = if ($env:KAGEBOT_BRANCH) { $env:KAGEBOT_BRANCH } else { "main" }
 $Dest   = Join-Path $env:LOCALAPPDATA "KageBot"
 $App    = Join-Path $Dest "app"
-$ZipUrl = if ($env:KAGEBOT_ZIP_URL) { $env:KAGEBOT_ZIP_URL } else { "https://github.com/$Repo/archive/refs/heads/$Branch.zip" }
+# Varsayilan: en son yayimlanmis surum. Belirli surum: $env:KAGEBOT_VERSION="3.2.0"
+# Gelistirme dali (dogrulanmaz, onerilmez): $env:KAGEBOT_BRANCH="main"
+if ($env:KAGEBOT_BRANCH) {
+    $ZipUrl = "https://github.com/$Repo/archive/refs/heads/$($env:KAGEBOT_BRANCH).zip"; $SumsUrl = $null; $What = "dal: $($env:KAGEBOT_BRANCH)"
+} elseif ($env:KAGEBOT_VERSION) {
+    $V = $env:KAGEBOT_VERSION.TrimStart("v"); $Base = "https://github.com/$Repo/releases/download/v$V"
+    $ZipUrl = "$Base/kagebot.zip"; $SumsUrl = "$Base/SHA256SUMS"; $What = "v$V"
+} else {
+    $Base = "https://github.com/$Repo/releases/latest/download"
+    $ZipUrl = "$Base/kagebot.zip"; $SumsUrl = "$Base/SHA256SUMS"; $What = "son surum"
+}
 
 function Say($m)  { Write-Host "> $m" -ForegroundColor Red }
 function Ok($m)   { Write-Host "[OK] $m" -ForegroundColor Green }
@@ -89,7 +99,7 @@ if (-not $Py) {
 Ok ("Python: " + (& $Py --version 2>&1) + "  (" + $Py + ")")
 
 # ---- 2. indir ----------------------------------------------------------------
-Say "KageBot indiriliyor ($Branch)..."
+Say "KageBot indiriliyor ($What)..."
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("kagebot-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $Tmp | Out-Null
 try {
@@ -100,6 +110,34 @@ try {
         Fail "Indirme basarisiz: $($_.Exception.Message)"
         Say  "Internet baglantini kontrol et ve tekrar dene."
         return
+    }
+    # ---- butunluk: SHA-256 (+ varsa Sigstore kaynak kaniti) ----
+    if ($SumsUrl) {
+        $Sums = Join-Path $Tmp "SHA256SUMS"
+        try { Invoke-WebRequest -UseBasicParsing -Uri $SumsUrl -OutFile $Sums }
+        catch { Fail "Ozet dosyasi (SHA256SUMS) indirilemedi: $($_.Exception.Message)"; return }
+        $want = (Get-Content $Sums | Where-Object { $_ -match "kagebot\.zip\s*$" } | Select-Object -First 1)
+        $want = if ($want) { ($want -split "\s+")[0].ToLower() } else { "" }
+        $got  = (Get-FileHash -Algorithm SHA256 -Path $Zip).Hash.ToLower()
+        if (-not $want -or $got -ne $want) {
+            Fail "SHA-256 dogrulamasi BASARISIZ: paket degistirilmis olabilir, kurulum durduruldu."
+            return
+        }
+        Ok "SHA-256 dogrulandi"
+        if (Get-Command gh -ErrorAction SilentlyContinue) {
+            # PS 5.1: yerel komutun stderr'i + ErrorActionPreference=Stop istisna firlatabilir -> gecici olarak gevset
+            $eap = $ErrorActionPreference; $ErrorActionPreference = "Continue"
+            try {
+                $null = & gh auth status 2>&1; $authed = ($LASTEXITCODE -eq 0)
+                if ($authed) { $null = & gh attestation verify $Zip -R $Repo 2>&1; $attOk = ($LASTEXITCODE -eq 0) }
+            } catch { $authed = $false } finally { $ErrorActionPreference = $eap }
+            if ($authed) {
+                if (-not $attOk) { Fail "Kaynak kaniti dogrulanamadi: paket bu depodan derlenmemis olabilir."; return }
+                Ok "Kaynak kaniti dogrulandi (GitHub Actions, $Repo)"
+            }
+        }
+    } else {
+        Say "Uyari: gelistirme dali kuruluyor; paket dogrulanmadi."
     }
     Expand-Archive -Path $Zip -DestinationPath (Join-Path $Tmp "x") -Force
     $Src = Get-ChildItem (Join-Path $Tmp "x") -Directory | Select-Object -First 1
