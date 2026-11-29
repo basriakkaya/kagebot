@@ -17,6 +17,7 @@ class RawResponse:
     body: bytes
     content_type: str
     cache: str = "max-age=86400"
+    headers: dict = field(default_factory=dict)
 
 
 @dataclass

@@ -1,13 +1,11 @@
 // Uygulama durumu (tek kaynak) ve tarayıcıda saklanan küçük tercihler
 import {SEVERITIES} from "./format.js";
 
-export const UI_THEMES = ["karanlik", "konsol", "bulten", "komuta"];
 export const NEWS_TABS = ["world", "tr", "queue", "posted"];
 export const TABS = ["world", "tr", "queue", "posted", "sources", "settings", "help"];
 
 export const S = {
   tab: "world",
-  ui: document.documentElement.dataset.ui || "karanlik",
   items: [],
   sev: new Set(SEVERITIES),
   settings: {},

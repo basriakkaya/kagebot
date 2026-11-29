@@ -79,7 +79,6 @@
 [data-ui=karanlik] .tabs>button.on{color:#fff;border-bottom-color:var(--acc);text-shadow:0 0 14px rgba(255,31,61,.6)}
 [data-ui=karanlik] .tabs .n{display:inline}
 [data-ui=karanlik] .tabs .c{border-radius:0}
-[data-ui=karanlik] .ui-switch button{font:600 10.5px var(--mono);letter-spacing:1.5px;text-transform:uppercase}
 
 /* kontroller */
 [data-ui=karanlik] .search,[data-ui=karanlik] select,[data-ui=karanlik] input[type=text],[data-ui=karanlik] input[type=number],[data-ui=karanlik] textarea{background:#000;border-color:var(--line2)}

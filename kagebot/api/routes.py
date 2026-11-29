@@ -4,6 +4,8 @@ from __future__ import annotations
 import time
 
 from .. import __version__
+from ..config import WEB_DIR
+from ..services.images import TOPICS, topic_for
 from ..storage.repository import STATUSES
 from .router import HttpError, RawResponse, Request, Router
 
@@ -68,11 +70,18 @@ def build_router(app) -> Router:
         it = app.ranking.find(str(req.query.get("id")))
         if not it:
             raise HttpError(404, "haber bulunamadı")
-        got = app.images.get(it)
-        if not got:
+        topic = str(req.query.get("topic") or "")
+        got = None if topic else app.images.get(it)
+        if got:
+            app.state.bump()                 # bulunan görsel adresi kayda geçti
+            return RawResponse(got[0], got[1], headers={"X-Kage-Image": "news"})
+        # haber görseli yok (ya da konu görseli istendi): konuya uygun hazır arka plan
+        if topic not in TOPICS:
+            topic = topic_for(it.get("labels"))
+        f = WEB_DIR / "assets" / "topics" / f"{topic}.jpg"
+        if not f.is_file():
             raise HttpError(404, "bu haber için görsel bulunamadı")
-        app.state.bump()                     # bulunan görsel adresi kayda geçti
-        return RawResponse(got[0], got[1])
+        return RawResponse(f.read_bytes(), "image/jpeg", headers={"X-Kage-Image": "topic:" + topic})
 
     # ── yazma ──
     @r.post("/api/refresh")

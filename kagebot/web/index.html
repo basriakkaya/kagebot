@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-ui="karanlik">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -15,8 +15,6 @@
 <link rel="stylesheet" href="/css/help.css">
 <link rel="stylesheet" href="/css/karanlik.css">
 <link rel="stylesheet" href="/css/responsive.css">
-<!-- görünüm, ilk boyamadan önce uygulanır (yanıp sönmeyi önler) -->
-<script>try{document.documentElement.dataset.ui=localStorage.getItem("kage_ui")||"karanlik"}catch(e){document.documentElement.dataset.ui="karanlik"}</script>
 </head>
 <body>
 <div class="fx-grain"></div><div class="fx-scan"></div><div class="fx-spot"></div>
@@ -70,9 +68,6 @@
     <button data-tab="sources"><span class="n">05</span><span class="t">Kaynaklar</span></button>
     <button data-tab="settings"><span class="n">06</span><span class="t">Ayarlar</span></button>
     <button data-tab="help"><span class="n">07</span><span class="t">Kurulum</span></button>
-    <div class="ui-switch" id="uiSwitch" title="Görünüm">
-      <button data-ui="karanlik">Karanlık</button><button data-ui="konsol">Konsol</button><button data-ui="bulten">Bülten</button><button data-ui="komuta">Komuta</button>
-    </div>
   </nav>
 
   <!-- ─────────── haber listeleri ─────────── -->
@@ -122,14 +117,6 @@
 
   <!-- ─────────── ayarlar ─────────── -->
   <section class="view" id="settingsView" hidden>
-    <div class="box">
-      <h2>Görünüm</h2>
-      <div class="ui-cards" id="uiCards">
-        <div class="ui-card" data-ui="karanlik"><b>Karanlık</b><span>Hacker konferansı estetiği. Tam siyah, efektli, parçacık logolu.</span></div>
-        <div class="ui-card" data-ui="konsol"><b>Konsol</b><span>Veri yoğun analiz tablosu. Çok sayıda haberi hızlıca taramak için.</span></div>
-        <div class="ui-card" data-ui="bulten"><b>Bülten</b><span>Gazete düzeni. Günün öne çıkan haberi büyük, diğerleri kart olarak.</span></div>
-        <div class="ui-card" data-ui="komuta"><b>Komuta</b><span>Siyah terminal estetiği, tek vurgu rengi, sade liste.</span></div>
-      </div>
     </div>
     <div class="box">
       <h2>Logo</h2>
@@ -261,11 +248,16 @@
     <div class="win-bar"><b>Post oluştur</b><button class="btn sm" id="mClose">Kapat · Esc</button></div>
     <div class="win-body">
       <div>
-        <canvas id="cardCanvas" width="1080" height="1350"></canvas>
-        <div class="row">
-          <button class="btn primary" id="dlPng">PNG indir · 1080×1350</button>
-          <select id="fmt" aria-label="Kart boyutu"><option value="1350">4:5 portre</option><option value="1080">1:1 kare</option><option value="1920">9:16 story</option></select>
+        <div class="fmt-tabs" id="fmtTabs" role="tablist" aria-label="Instagram kalıbı"></div>
+        <div class="canvas-wrap">
+          <canvas id="cardCanvas" width="1080" height="1350"></canvas>
+          <canvas id="guideCanvas" aria-hidden="true"></canvas>
         </div>
+        <div class="row">
+          <button class="btn primary" id="dlPng">PNG indir</button>
+          <label class="opt"><input type="checkbox" id="optGuides"> Güvenli alanı göster</label>
+        </div>
+        <p class="hint fmt-hint" id="fmtHint"></p>
         <div class="srclinks" id="mLinks"></div>
       </div>
       <div class="editor">
@@ -277,14 +269,23 @@
         <div class="themes" id="themes"></div>
         <div class="card-opts">
           <label class="opt"><input type="checkbox" id="optClean"> Sade görünüm</label>
-          <label class="opt"><input type="checkbox" id="optPhoto"> Haber görseli arka planda</label>
+          <label class="opt"><input type="checkbox" id="optPhoto"> Arka plan görseli</label>
+        </div>
+        <div class="card-opts" id="bgRow">
+          <select id="bgSel" aria-label="Arka plan görseli">
+            <option value="auto">Haber görseli (otomatik)</option>
+            <optgroup label="Konuya uygun hazır görsel" id="bgTopics"></optgroup>
+            <option value="upload">Kendi görselim</option>
+          </select>
+          <button class="btn sm" id="bgUpload" type="button">Görsel yükle</button>
+          <input type="file" id="bgFile" accept="image/*" hidden>
           <span class="photo-state" id="photoState"></span>
         </div>
         <div class="card-opts" id="optBlurRow">
           <label class="opt" for="optBlur">Bulanıklık</label>
           <input type="range" id="optBlur" min="0" max="100" step="1">
         </div>
-        <label for="eCap">Instagram açıklaması</label>
+        <label for="eCap">Instagram açıklaması <span class="cap-meter" id="capMeter"></span></label>
         <textarea id="eCap" rows="13"></textarea>
         <div class="row">
           <button class="btn" id="aiBtn">Yerel AI ile Türkçeleştir</button>

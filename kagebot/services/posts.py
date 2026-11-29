@@ -27,15 +27,21 @@ HASHTAGS = {
 EMOJI = {"KRİTİK": "🚨", "YÜKSEK": "⚠️", "ORTA": "🛡️", "DÜŞÜK": "📡"}
 
 
+MAX_HASHTAGS = 5        # Instagram Aralık 2025'ten beri gönderi başına en fazla 5 hashtag kabul ediyor
+MAX_CAPTION = 2200      # açıklama sınırı; ilk ~125 karakter "devamı" demeden görünür
+
+
 def hashtags(item: dict, brand: str) -> list[str]:
-    tags = ["#siberguvenlik", "#cybersecurity", "#" + brand.lstrip("@")]
+    """En alakalı 5 hashtag: 1 genel + 1 marka hesabı + konu/şirket etiketleri (öncelik sırasıyla)."""
+    topical = []
     for label in item["labels"]:
-        tags += HASHTAGS.get(label, [])
-    for b in item["brands"][:3]:
-        tags.append("#" + re.sub(r"[^a-z0-9]", "", b))
+        topical += HASHTAGS.get(label, [])[:1]
+    for b in item["brands"][:2]:
+        topical.append("#" + re.sub(r"[^a-z0-9]", "", b))
     if item["tr"]:
-        tags.append("#türkiye")
-    return list(dict.fromkeys(tags))[:14]
+        topical.append("#türkiye")
+    tags = ["#siberguvenlik", "#" + brand.lstrip("@")] + topical + ["#cybersecurity"]
+    return list(dict.fromkeys(t for t in tags if len(t) > 2))[:MAX_HASHTAGS]
 
 
 def _sources_line(item: dict) -> str:
@@ -58,7 +64,7 @@ class PostService:
                    f"⚡ Önem seviyesi: {item['severity']}\n\n"
                    f"Daha fazla siber haber için {brand} takipte kal.\n.\n.\n"
                    + " ".join(hashtags(item, brand)))
-        return {"headline": item["title"], "summary": summary[:320], "caption": caption, "ai": False}
+        return {"headline": item["title"], "summary": summary[:320], "caption": caption[:MAX_CAPTION], "ai": False}
 
     def ai(self, item: dict) -> dict:
         s = self.settings.get()

@@ -27,8 +27,6 @@ PKG_DIR = Path(__file__).resolve().parent
 WEB_DIR = PKG_DIR / "web"
 DEFAULT_SOURCES_FILE = PKG_DIR / "data" / "sources.default.json"
 
-UI_THEMES = ("karanlik", "konsol", "bulten", "komuta")
-
 DEFAULT_SETTINGS: dict[str, Any] = {
     "host": "127.0.0.1",
     "port": 1337,
@@ -36,7 +34,6 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "keep_days": 14,
     "open_browser": True,
     "brand": "@kagehaber",
-    "ui": "karanlik",
     "ollama_enabled": False,
     "ollama_url": "http://127.0.0.1:11434",
     "ollama_model": "llama3.1",
@@ -100,7 +97,7 @@ class JsonFile:
 # ───────────────────────── ayarlar ─────────────────────────
 class SettingsStore:
     INT_FIELDS = {"refresh_minutes": 5, "keep_days": 1, "port": 1}
-    STR_FIELDS = ("brand", "ollama_url", "ollama_model", "ui", "host")
+    STR_FIELDS = ("brand", "ollama_url", "ollama_model", "host")
     BOOL_FIELDS = ("ollama_enabled", "open_browser")
 
     def __init__(self, path: Path):
@@ -110,7 +107,7 @@ class SettingsStore:
 
     def get(self) -> dict:
         s = dict(DEFAULT_SETTINGS)
-        s.update(self.file.read({}))
+        s.update({k: v for k, v in self.file.read({}).items() if k in DEFAULT_SETTINGS})
         return s
 
     def update(self, patch: dict) -> dict:
@@ -124,8 +121,6 @@ class SettingsStore:
         for k in self.BOOL_FIELDS:
             if k in patch:
                 s[k] = bool(patch[k])
-        if s["ui"] not in UI_THEMES:
-            s["ui"] = DEFAULT_SETTINGS["ui"]
         self.file.write(s)
         return s
 

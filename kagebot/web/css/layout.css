@@ -41,10 +41,6 @@
 .tabs .n{display:none;color:var(--acc);margin-right:7px;font-family:var(--mono)}
 .tabs .c{margin-left:7px;font-size:11px;padding:1px 7px;border-radius:10px;background:var(--acc);color:var(--acc-ink);font-weight:700}
 .tabs .c:empty{display:none}
-.ui-switch{margin-left:auto;display:flex;border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
-.ui-switch button{background:none;border:0;color:var(--dim);font:500 12px var(--ui);padding:6px 12px;cursor:pointer}
-.ui-switch button+button{border-left:1px solid var(--line2)}
-.ui-switch button.on{background:var(--acc);color:var(--acc-ink)}
 
 /* ───────── toolbar ───────── */
 .toolbar{display:flex;gap:10px;align-items:center;padding:14px 0;flex-wrap:wrap}

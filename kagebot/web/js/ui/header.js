@@ -29,7 +29,7 @@ function renderPipeline(st) {
     d.className = e.k;
     d.innerHTML = `<b>${EVTAG[e.k] || "BİLGİ"}</b>${esc(e.msg)}`;
     log.appendChild(d);
-    if (!first && S.ui === "karanlik") KageParticles.pulse(e.k);   // her gerçek adım logoda nabız atar
+    if (!first) KageParticles.pulse(e.k);   // her gerçek adım logoda nabız atar
   }
   while (log.children.length > MAX_LOG) log.firstChild.remove();
   KageParticles.setProcessing(busy);
@@ -96,7 +96,7 @@ export function initHeader() {
   $("#today").textContent = new Date().toLocaleDateString("tr-TR", {weekday: "long", day: "numeric", month: "long", year: "numeric"});
   $("#syncBtn").addEventListener("click", async () => {
     const r = await api("/api/refresh", {});
-    if (r.ok && S.ui === "karanlik") KageParticles.explode();
+    if (r.ok) KageParticles.explode();
     toast(r.ok ? "Senkron başlatıldı" : (r.msg || "Senkron şu an başlatılamadı"));
     poll();
   });

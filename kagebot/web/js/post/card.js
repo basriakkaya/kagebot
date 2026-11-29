@@ -16,6 +16,19 @@ export const CARD_THEMES = {
 };
 export const THEME_BY_SEVERITY = {"KRİTİK": "red", "YÜKSEK": "amber", "ORTA": "cyan", "DÜŞÜK": "green"};
 
+// Instagram kalıpları (2026 kuralları):
+//  · Profil ızgarası her gönderiyi 3:4 gösterir → 4:5 gönderide her yandan ~34 px kırpılır (1:1 boşlukla gösterilir).
+//  · Story'de üstteki ~250 px (profil, ilerleme çubuğu) ve alttaki ~340 px (yanıt kutusu,
+//    bağlantı çıkartması) Instagram arayüzünün altında kalır.
+// safe: metnin girmeyeceği kenar payları (px). grid: profil ızgarasında kırpılan yan pay.
+export const FORMATS = {
+  post:   {w: 1080, h: 1350, name: "Post 4:5", hint: "Önerilen gönderi boyutu", safe: {t: 72, b: 72, x: 72}, grid: 34},
+  tall:   {w: 1080, h: 1440, name: "Post 3:4", hint: "Profil ızgarasında kırpılmaz", safe: {t: 72, b: 72, x: 72}, grid: 0},
+  square: {w: 1080, h: 1080, name: "Kare 1:1", hint: "Izgarada üst-alt boşlukla görünür", safe: {t: 64, b: 64, x: 72}, grid: 0},
+  story:  {w: 1080, h: 1920, name: "Story 9:16", hint: "Üst 250 px ve alt 340 px Instagram arayüzü", safe: {t: 270, b: 380, x: 72}, grid: 0},
+};
+export const formatOf = canvas => Object.entries(FORMATS).find(([, f]) => f.h === canvas.height)?.[0] || "post";
+
 // Sade düzende kartta gösterilmeyen etiketler: her habere uyan genel ifadeler ya da rozeti tekrar edenler
 const GENERIC_TAGS = new Set(["SALDIRI", "ZAFİYET", "KRİTİK SEVİYE", "MİLYON", "MİLYAR"]);
 
@@ -144,13 +157,14 @@ function sourceLine(item, clean) {
  */
 export function drawCard(canvas, item, {headline, summary, theme, brand, clean = true, photo = null}) {
   const x = canvas.getContext("2d"), W = canvas.width, H = canvas.height, T = CARD_THEMES[theme] || CARD_THEMES.red;
-  const P = 72, rnd = seeded(item.id), story = H > 1500, square = H < 1200;
+  const F = FORMATS[formatOf(canvas)], S = F.safe;
+  const P = S.x, rnd = seeded(item.id), story = H > 1500, square = H < 1200;
   baseLayer(x, W, H, T, rnd, square, {photo, clean});
   x.textBaseline = "alphabetic"; x.textAlign = "left";
 
   const brandUp = upTR((brand || "@kagehaber").replace(/^@/, ""));
   const ds = upTR(new Date(item.published * 1000).toLocaleDateString("tr-TR", {day: "2-digit", month: "long", year: "numeric"}));
-  let y = (story ? 230 : P) + 30;
+  let y = S.t + 30;
 
   if (clean) {
     // tek satır: önem rozeti + en fazla 1 anlamlı etiket · sağda tarih
@@ -174,19 +188,19 @@ export function drawCard(canvas, item, {headline, summary, theme, brand, clean =
 
   // başlık + alt başlık (otomatik boyut, boş alanda dikey ortalanır)
   y += 46;
-  const footTop = H - (story ? 340 : 210);
+  const footTop = H - S.b - 150;
   const head = upAuto((headline || "").trim() || item.title);
   const maxLines = square ? 4 : story ? 7 : 5;
-  let fs = 96, lines;
+  let fs = story ? 104 : square ? 84 : 96, lines;
   do { x.font = `900 ${fs}px ${HEAVY}`; lines = wrap(x, head, W - 2 * P - 34); fs -= 4; } while (lines.length > maxLines && fs > 44);
   fs += 4;
   const lh = fs * 1.12;
   if (lines.length > maxLines) { lines = lines.slice(0, maxLines); lines[maxLines - 1] += "…"; }
-  const sum = (summary || "").trim(), sfs = square ? 32 : 36, slh = sfs * 1.42;
+  const sum = (summary || "").trim(), sfs = square ? 32 : story ? 40 : 36, slh = sfs * 1.42;
   x.font = `400 ${sfs}px ${SANS}`;
   let sl = sum ? wrap(x, sum, W - 2 * P - 34) : [];
   const headH = lines.length * lh;
-  const maxSub = clean ? (square ? 2 : 3) : 99;
+  const maxSub = clean ? (square ? 2 : story ? 4 : 3) : 99;
   const fit = Math.min(maxSub, Math.max(0, Math.floor((footTop - y - headH - 46) / slh)));
   if (sl.length > fit) { sl = sl.slice(0, fit); if (sl.length) sl[sl.length - 1] = sl[sl.length - 1].replace(/[\s,;:]+\S*$/, "") + "…"; }
   const blockH = headH + (sl.length ? 46 + sl.length * slh : 0);
@@ -204,7 +218,7 @@ export function drawCard(canvas, item, {headline, summary, theme, brand, clean =
   x.shadowBlur = 0; x.shadowColor = "transparent";
 
   // alt bilgi
-  const fy = H - (story ? 300 : 150);
+  const fy = H - S.b - 78;
   x.fillStyle = "#ffffff22"; x.fillRect(P, fy - 40, W - 2 * P, 2);
   x.font = `600 24px ${MONO}`; x.fillStyle = photo ? "#b5b5bb" : "#8a8a90";
   const src = sourceLine(item, clean);
@@ -216,9 +230,32 @@ export function drawCard(canvas, item, {headline, summary, theme, brand, clean =
   x.textAlign = "left";
 }
 
-export function cardFileName(item) {
+/** Önizleme kılavuzu (dışa aktarılmaz): Instagram arayüzünün kapattığı ve ızgarada kırpılan alanlar. */
+export function drawGuides(canvas, fmt) {
+  const x = canvas.getContext("2d"), F = FORMATS[fmt] || FORMATS.post, W = canvas.width = F.w, H = canvas.height = F.h;
+  x.clearRect(0, 0, W, H);
+  x.font = `600 26px ${MONO}`; x.textBaseline = "middle";
+  const zone = (y0, h, text) => {
+    x.fillStyle = "rgba(255,40,70,.28)"; x.fillRect(0, y0, W, h);
+    x.fillStyle = "#fff"; x.textAlign = "center"; x.fillText(text, W / 2, y0 + h / 2);
+  };
+  if (fmt === "story") {
+    zone(0, 250, "PROFİL · İLERLEME ÇUBUĞU (250 px)");
+    zone(H - 340, 340, "YANIT KUTUSU · BAĞLANTI ÇIKARTMASI (340 px)");
+  }
+  if (F.grid) {
+    x.fillStyle = "rgba(255,176,0,.22)"; x.fillRect(0, 0, F.grid, H); x.fillRect(W - F.grid, 0, F.grid, H);
+    x.save(); x.translate(W - F.grid / 2, H / 2); x.rotate(Math.PI / 2); x.fillStyle = "#ffd77a"; x.textAlign = "center";
+    x.font = `600 ${Math.min(24, F.grid * .6)}px ${MONO}`; x.fillText("PROFİL IZGARASINDA KIRPILIR", 0, 0); x.restore();
+  }
+  x.setLineDash([14, 10]); x.strokeStyle = "rgba(0,229,255,.8)"; x.lineWidth = 3;
+  const s = F.safe; x.strokeRect(s.x, s.t, W - 2 * s.x, H - s.t - s.b);
+  x.setLineDash([]);
+}
+
+export function cardFileName(item, fmt = "post") {
   const slug = item.title.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/ı/g, "i")
     .replace(/[^a-z0-9]+/g, "-").slice(0, 40).replace(/^-|-$/g, "");
   const d = new Date(), stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0");
-  return `kagehaber-${stamp}-${slug}.png`;
+  return `kagehaber-${stamp}-${fmt}-${slug}.png`;
 }

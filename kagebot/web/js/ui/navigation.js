@@ -1,8 +1,8 @@
-// Sekmeler, görünüm teması ve klavye kısayolları
+// Sekmeler ve klavye kısayolları
 import {api} from "../core/api.js";
 import {emit} from "../core/bus.js";
 import {$, $$} from "../core/dom.js";
-import {NEWS_TABS, S, TABS, UI_THEMES, prefs} from "../core/store.js";
+import {NEWS_TABS, S, TABS} from "../core/store.js";
 import {closePost, isPostOpen} from "../post/editor.js";
 
 const VIEWS = {news: "#newsView", sources: "#sourcesView", settings: "#settingsView", help: "#helpView"};
@@ -24,20 +24,8 @@ export function setTab(tab) {
   loaders[view]?.();
 }
 
-export function setUI(ui, {save = true} = {}) {
-  if (!UI_THEMES.includes(ui)) ui = "karanlik";
-  S.ui = ui;
-  document.documentElement.dataset.ui = ui;
-  prefs.set("ui", ui);
-  $$("#uiSwitch button, #uiCards .ui-card").forEach(b => b.classList.toggle("on", b.dataset.ui === ui));
-  if (save) api("/api/settings", {ui}).catch(() => {});
-  emit("ui:changed", ui);
-}
-
 export function initNavigation() {
   $("#nav").addEventListener("click", e => { const b = e.target.closest("button[data-tab]"); if (b) setTab(b.dataset.tab); });
-  $("#uiSwitch").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setUI(b.dataset.ui); });
-  $("#uiCards").addEventListener("click", e => { const b = e.target.closest(".ui-card"); if (b) setUI(b.dataset.ui); });
 
   addEventListener("keydown", e => {
     if (e.key === "Escape") { closePost(); document.activeElement?.blur(); return; }

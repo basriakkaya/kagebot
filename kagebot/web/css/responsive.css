@@ -31,7 +31,6 @@ img,canvas{max-width:100%}
   /* sekmeler yatay kaydırılır, görünüm seçici kendi satırına iner */
   .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
   .tabs>button{flex:none;padding:12px 12px}
-  .ui-switch{flex:none;margin-left:16px}
 
   .toolbar{gap:8px}
   .search{flex:1 1 100%;min-width:0}
@@ -76,7 +75,6 @@ img,canvas{max-width:100%}
   .form-grid{grid-template-columns:1fr;gap:6px}
   .form-grid label{margin-top:8px}
   table.src{min-width:920px}
-  .ui-cards{grid-template-columns:1fr 1fr}
 
   /* post oluşturucu */
   .modal{padding:12px}
@@ -101,8 +99,6 @@ img,canvas{max-width:100%}
   .ticker .track{line-height:32px;font-size:12px}
 
   .tabs .n{display:none!important}
-  .ui-switch{position:sticky;right:0;background:var(--bg)}
-  .ui-switch button{padding:6px 9px}
 
   .toolbar select{flex:1 1 100%}
   .count{flex:1 1 100%;margin:0}
@@ -143,7 +139,6 @@ img,canvas{max-width:100%}
   .k-card .rn{font-size:48px}
 
   .box{padding:16px}
-  .ui-cards{grid-template-columns:1fr}
   .logo-pick{flex-wrap:wrap}
   .lp{flex:1 1 40%;width:auto}
 

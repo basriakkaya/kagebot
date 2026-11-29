@@ -1,12 +1,12 @@
 // Haber listesi görünümü: veri yükleme, filtreleme, çizim ve satır eylemleri
 import {api} from "../core/api.js";
-import {emit, on} from "../core/bus.js";
+import {emit} from "../core/bus.js";
 import {$} from "../core/dom.js";
 import {S} from "../core/store.js";
 import {reveal, scramble} from "../fx/effects.js";
 import {openPost} from "../post/editor.js";
 import {toast} from "../ui/toast.js";
-import {RENDERERS} from "./renderers.js";
+import {listHTML} from "./renderers.js";
 
 const STATUS_MSG = {queued: "Kuyruğa eklendi", new: "Kuyruktan çıkarıldı", hidden: "Haber gizlendi", posted: "Paylaşıldı olarak işaretlendi"};
 let lastHero = "";
@@ -42,12 +42,10 @@ export function renderNews() {
   const list = $("#list"), items = filtered();
   $("#resCount").textContent = items.length ? items.length + " haber" : "";
   if (!items.length) { list.innerHTML = `<div class="empty">${emptyText()}</div>`; return; }
-  list.innerHTML = (RENDERERS[S.ui] || RENDERERS.konsol)(items, S.tab);
-  if (S.ui === "karanlik") {
-    reveal(list);
-    const h = list.querySelector(".k-hero h2 a");
-    if (h && h.textContent !== lastHero) { lastHero = h.textContent; scramble(h, h.textContent, 18); }
-  }
+  list.innerHTML = listHTML(items, S.tab);
+  reveal(list);
+  const h = list.querySelector(".k-hero h2 a");
+  if (h && h.textContent !== lastHero) { lastHero = h.textContent; scramble(h, h.textContent, 18); }
 }
 
 export function initNews() {
@@ -74,7 +72,6 @@ export function initNews() {
     c.classList.contains("on") ? S.sev.add(c.dataset.s) : S.sev.delete(c.dataset.s);
     renderNews();
   });
-  on("ui:changed", () => { if (!$("#newsView").hidden) renderNews(); });
   // "x dk önce" yazıları güncel kalsın
   setInterval(() => { if (!$("#newsView").hidden && !$("#modal").classList.contains("on")) renderNews(); }, 60000);
 }

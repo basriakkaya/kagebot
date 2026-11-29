@@ -29,8 +29,10 @@ def make_handler(router: Router, web_dir: Path):
         def log_message(self, *args):  # sessiz
             pass
 
-        def _send(self, status: int, body: bytes, ctype: str, cache: str = "no-store"):
+        def _send(self, status: int, body: bytes, ctype: str, cache: str = "no-store", extra: dict | None = None):
             self.send_response(status)
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", cache)
@@ -73,7 +75,7 @@ def make_handler(router: Router, web_dir: Path):
                 req = Request(method, u.path, dict(urllib.parse.parse_qsl(u.query)), body)
                 result = handler(req)
                 if isinstance(result, RawResponse):
-                    self._send(200, result.body, result.content_type, result.cache)
+                    self._send(200, result.body, result.content_type, result.cache, result.headers)
                 else:
                     self._json(result)
             except HttpError as e:

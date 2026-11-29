@@ -1,6 +1,5 @@
 // Modüller arası basit olay yolu: modüller birbirini doğrudan çağırmak yerine olay yayınlar.
 //   "data:changed"  → bir haberin durumu/taslağı değişti (listeler ve başlık yenilenir)
-//   "ui:changed"    → görünüm teması değişti
 //   "status"        → sunucudan yeni durum geldi
 //   "refresh:done"  → bir senkron tamamlandı
 const handlers = new Map();

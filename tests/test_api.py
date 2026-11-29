@@ -91,7 +91,7 @@ class ApiTests(unittest.TestCase):
     def test_settings_validation(self):
         _, s = self.call("/api/settings", {"refresh_minutes": 1, "ui": "yok-boyle-tema"})
         self.assertEqual(s["refresh_minutes"], 5)
-        self.assertEqual(s["ui"], "karanlik")
+        self.assertNotIn("ui", s)  # tek tema: görünüm ayarı yok
 
     def test_sources_sanitized(self):
         _, r = self.call("/api/sources", {"sources": [{"name": "ok", "url": "https://a.b"}, {"name": "kötü", "url": "file:///etc/passwd"}]})
