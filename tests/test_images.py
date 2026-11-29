@@ -46,7 +46,7 @@ class FakeHttp:
     def __init__(self):
         self.calls = []
 
-    def get(self, url, accept="", max_bytes=0):
+    def get(self, url, accept="", max_bytes=0, public_only=False):
         self.calls.append(url)
         if url == "https://news.ex.com/story":
             return b'<html><head><meta property="og:image" content="https://cdn.ex.com/og.jpg"></head></html>'

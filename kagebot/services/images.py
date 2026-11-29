@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urljoin, urlparse
 
 from ..domain.text import tokens
+from ..ingest.feeds import safe_xml
 from ..ingest.http import HttpClient, is_public_http_url
 from ..log import log
 from ..storage import ItemRepository
@@ -124,8 +125,8 @@ def short_query(title: str, n: int = 7) -> str:
 def parse_bing_rss(data: bytes) -> list[dict]:
     """Bing News RSS → [{title, url, image, source}]. Bağlantılar apiclick yönlendirmesi; asıl adres url= içinde."""
     try:
-        root = ET.fromstring(data)
-    except ET.ParseError:
+        root = ET.fromstring(safe_xml(data))
+    except (ET.ParseError, ValueError):
         return []
     out = []
     for it in root.iter("item"):
@@ -159,7 +160,7 @@ class ImageService:
         if not url or any(host.endswith(h) for h in SKIP_PAGE_HOSTS) or not is_public_http_url(url):
             return ""
         try:
-            page = self.http.get(url, accept="text/html,application/xhtml+xml", max_bytes=MAX_PAGE)
+            page = self.http.get(url, accept="text/html,application/xhtml+xml", max_bytes=MAX_PAGE, public_only=True)
             return find_meta_image(page.decode("utf-8", "replace"), url)
         except Exception as e:
             log("görsel aranamadı:", host, type(e).__name__)
@@ -227,7 +228,8 @@ class ImageService:
         if not is_public_http_url(url):
             return None
         try:
-            data = self.http.get(url, accept="image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8", max_bytes=MAX_IMAGE)
+            data = self.http.get(url, accept="image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8",
+                                 max_bytes=MAX_IMAGE, public_only=True)
         except Exception as e:
             log("görsel indirilemedi:", urlparse(url).hostname, type(e).__name__)
             return None

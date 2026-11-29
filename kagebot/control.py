@@ -92,10 +92,8 @@ def write_run(paths: Paths, host: str, port: int) -> dict:
     rec = {"pid": os.getpid(), "host": host, "port": port,
            "token": secrets.token_urlsafe(24), "started": int(time.time()),
            "spawn": os.environ.get("KAGEBOT_SPAWN_ID", "")}
-    p = run_path(paths)
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(rec), encoding="utf-8")
-    os.replace(tmp, p)
+    from .config import private_write
+    private_write(run_path(paths), json.dumps(rec))       # kapatma anahtarı: yalnızca kullanıcı okuyabilir
     return rec
 
 
@@ -128,7 +126,7 @@ def _url(rec: dict) -> str:
 def _request(url: str, data: dict | None = None, timeout: float = 2.0) -> dict | None:
     try:
         body = json.dumps(data).encode() if data is not None else None
-        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"})
+        req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", "X-KageBot": "1"})
         # yerel adres: sistem proxy ayarları devreye girmesin
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(req, timeout=timeout) as r:
@@ -342,9 +340,9 @@ def ensure_windows_cli() -> str | None:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0,
                             winreg.KEY_READ | winreg.KEY_WRITE) as key:
             try:
-                cur, kind = winreg.QueryValueEx(key, "Path")
+                cur, _ = winreg.QueryValueEx(key, "Path")
             except FileNotFoundError:
-                cur, kind = "", winreg.REG_EXPAND_SZ
+                cur = ""
             parts = [x for x in cur.split(";") if x]
             want = r"%LOCALAPPDATA%\KageBot"
             norm = {os.path.normcase(os.path.expandvars(x)).rstrip("\\") for x in parts}

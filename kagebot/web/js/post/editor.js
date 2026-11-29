@@ -1,7 +1,7 @@
 // Post oluşturucu penceresi: taslak al, düzenle, PNG indir, açıklamayı kopyala, paylaşıldı işaretle
 import {api} from "../core/api.js";
 import {emit} from "../core/bus.js";
-import {$, $$, esc} from "../core/dom.js";
+import {$, $$, esc, safeUrl} from "../core/dom.js";
 import {S, prefs} from "../core/store.js";
 import {toast} from "../ui/toast.js";
 import {sendButtons} from "../views/integrations.js";
@@ -131,7 +131,7 @@ export async function openPost(item, opts = {}) {
   updateMeter();
   $("#aiBadge").innerHTML = E.post.ai ? '<span class="tag draft">AI taslağı</span>' : "";
   $("#aiBtn").hidden = !S.settings.ollama_enabled;
-  $("#mLinks").innerHTML = "Kaynaklar: " + item.links.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">${esc(l.s)}</a>`).join("");
+  $("#mLinks").innerHTML = "Kaynaklar: " + item.links.map(l => `<a href="${safeUrl(l.u)}" target="_blank" rel="noopener noreferrer">${esc(l.s)}</a>`).join("");
   sendButtons();
   $("#modal").classList.add("on");
   document.body.style.overflow = "hidden";

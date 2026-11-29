@@ -167,7 +167,8 @@ kagebot/
 ```
 
 - Sıfır harici bağımlılık (Python standart kütüphanesi + düz JavaScript)
-- 63 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
+- Güvenlik: CSRF ve DNS rebinding koruması, CSP, SSRF korumalı görsel indirme, yalnızca 127.0.0.1 — ayrıntılar [SECURITY.md](SECURITY.md)
+- 76 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
 
 ## Sorun giderme
 

@@ -34,7 +34,7 @@ class FakeHttp:
         self.calls.append(url)
         return 200, json.dumps({"totalResults": len(self.vulns), "vulnerabilities": self.vulns}).encode()
 
-    def get(self, url, accept="", max_bytes=0):
+    def get(self, url, accept="", max_bytes=0, public_only=False):
         if "cisa.gov" in url:
             return json.dumps({"vulnerabilities": [{"cveID": "CVE-2025-9999", "vendorProject": "Fortinet", "product": "FortiWeb",
                                                     "dateAdded": "2099-01-01", "shortDescription": "old but in KEV",

@@ -136,6 +136,7 @@ class ServiceTests(unittest.TestCase):
         self.assertIn("Fortinet", self.svc.command_reply("/son", ""))
         self.assertIn("/kritik", self.svc.command_reply("/yardim", ""))
         self.assertIn("Fortinet", self.svc.command_reply("/ara", "fortios"))
+        self.assertIn("çalışıyor", self.svc.command_reply("/durum", ""))
 
     def test_unauthorized_chat_gets_only_its_id(self):
         tg = N.Telegram(self.http, "123456789:AAbbccddeeffgghhiijjkkllmm")

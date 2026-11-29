@@ -51,9 +51,10 @@ class ApiTests(unittest.TestCase):
         cls.srv.server_close()
         cls.tmp.cleanup()
 
-    def call(self, path, body=None):
+    def call(self, path, body=None, headers=None):
+        h = {"Content-Type": "application/json", "X-KageBot": "1", **(headers or {})}
         req = urllib.request.Request(self.base + path, data=json.dumps(body).encode() if body is not None else None,
-                                     headers={"Content-Type": "application/json"})
+                                     headers={k: v for k, v in h.items() if v is not None})
         try:
             with urllib.request.urlopen(req, timeout=5) as r:
                 return r.status, json.loads(r.read())
@@ -104,6 +105,58 @@ class ApiTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as cm:
             urllib.request.urlopen(self.base + "/%2e%2e/%2e%2e/config.py", timeout=5)
         self.assertEqual(cm.exception.code, 404)
+
+    def test_every_get_endpoint_answers_without_server_error(self):
+        """Her GET ucu çağrılabilir olmalı (ör. fonksiyon içi yanlış import 500 verir)."""
+        for path in ("/api/news?region=world", "/api/queue?status=queued", "/api/status", "/api/sources", "/api/settings",
+                     "/api/info", "/api/ai-prompt", "/api/integrations", "/api/cve"):
+            code, _ = self.call(path)
+            self.assertLess(code, 500, path)
+
+    def test_all_endpoints_registered(self):
+        want = {("GET", p) for p in ("/api/news", "/api/queue", "/api/status", "/api/sources", "/api/settings", "/api/info",
+                                     "/api/ai-prompt", "/api/image", "/api/integrations", "/api/cve")}
+        want |= {("POST", p) for p in ("/api/shutdown", "/api/refresh", "/api/status-set", "/api/post", "/api/post-save",
+                                      "/api/sources", "/api/sources-reset", "/api/settings", "/api/ollama-test",
+                                      "/api/integrations", "/api/integrations-test", "/api/send", "/api/cve-config",
+                                      "/api/cve-scan", "/api/cve-seen", "/api/cve-send")}
+        self.assertEqual(set(self.app.router._routes), want)
+
+    # ── istek güvenliği ──
+    def test_csrf_write_requests_blocked(self):
+        """Başka bir siteden gelen yazma istekleri reddedilir (CSRF)."""
+        body = {"refresh_minutes": 99}
+        self.assertEqual(self.call("/api/settings", body, {"X-KageBot": None})[0], 403)          # başlıksız
+        self.assertEqual(self.call("/api/settings", body, {"Origin": "https://evil.example"})[0], 403)
+        self.assertEqual(self.call("/api/settings", body, {"Origin": "http://localhost:3000"})[0], 403)  # başka yerel uygulama
+        self.assertEqual(self.call("/api/settings", body, {"Sec-Fetch-Site": "cross-site"})[0], 403)
+        self.assertEqual(self.call("/api/settings", body, {"Content-Type": "text/plain"})[0], 403)   # "basit" istek
+        self.assertNotEqual(self.call("/api/settings")[1].get("refresh_minutes"), 99)
+        code, _ = self.call("/api/settings", {"refresh_minutes": 20}, {"Origin": self.base, "Sec-Fetch-Site": "same-origin"})
+        self.assertEqual(code, 200)
+
+    def test_dns_rebinding_host_check(self):
+        for path in ("/", "/api/news?region=world"):
+            req = urllib.request.Request(self.base + path, headers={"Host": "evil.example:1337"})
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                urllib.request.urlopen(req, timeout=5)
+            self.assertEqual(cm.exception.code, 421)
+        req = urllib.request.Request(self.base + "/", headers={"Host": "localhost"})
+        with urllib.request.urlopen(req, timeout=5) as r:
+            self.assertEqual(r.status, 200)
+
+    def test_security_headers(self):
+        with urllib.request.urlopen(self.base + "/", timeout=5) as r:
+            h = r.headers
+            self.assertIn("frame-ancestors 'none'", h["Content-Security-Policy"])
+            self.assertIn("script-src 'self'", h["Content-Security-Policy"])
+            self.assertEqual(h["X-Frame-Options"], "DENY")
+            self.assertEqual(h["X-Content-Type-Options"], "nosniff")
+            self.assertIsNone(h.get("Access-Control-Allow-Origin"))
+
+    def test_bad_value_is_400_not_500(self):
+        code, r = self.call("/api/settings", {"refresh_minutes": "abc"})
+        self.assertEqual(code, 400)
 
     def test_sources_reset_restores_defaults(self):
         code, r = self.call("/api/sources-reset", {})

@@ -47,7 +47,7 @@ def normalize(entries: list[dict], src: dict, now: float | None = None) -> list[
         summary = "" if gn else tidy_summary(clean_text(e.get("summary") or e.get("content") or ""))
         if src.get("filter") and not analyze(title + " " + summary).security_hit:
             continue                                     # genel teknoloji sitesi: güvenlik dışı haberi atla
-        link = (e.get("link") or e.get("guid") or "").strip()
+        link = _clean_url(e.get("link")) or _clean_url(e.get("guid"))   # javascript:, data: vb. atılır
         items.append({
             "id": hashlib.sha1((link or title).encode("utf-8")).hexdigest()[:16],
             "region": src.get("region", "world"),

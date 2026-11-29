@@ -78,11 +78,25 @@ class Paths:
 
 
 # ───────────────────────── JSON dosya deposu ─────────────────────────
+def private_write(path: Path, text: str) -> None:
+    """Atomik ve yalnızca kullanıcının okuyabileceği (POSIX 0600) dosya yazımı. Windows'ta kullanıcı
+    profilindeki klasörler zaten yalnızca o kullanıcıya açıktır."""
+    path = Path(path)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    if os.name != "nt":
+        os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
 class JsonFile:
     """Atomik yazan (önce .tmp, sonra yer değiştir) küçük JSON deposu."""
 
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, private: bool = False):
         self.path = Path(path)
+        self.private = private
         self._lock = threading.Lock()
 
     def read(self, default):
@@ -96,6 +110,10 @@ class JsonFile:
             return default
 
     def write(self, obj) -> None:
+        if self.private:
+            with self._lock:
+                private_write(self.path, json.dumps(obj, ensure_ascii=False, indent=2))
+            return
         with self._lock:
             tmp = self.path.with_suffix(self.path.suffix + ".tmp")
             with open(tmp, "w", encoding="utf-8") as f:
@@ -204,7 +222,7 @@ class IntegrationStore:
     (yerel kullanıcı klasöründe; başka bir yere gönderilmez)."""
 
     def __init__(self, path: Path):
-        self.file = JsonFile(path)
+        self.file = JsonFile(path, private=True)       # bot token ve webhook içerir
 
     def get(self) -> dict:
         raw = self.file.read({})

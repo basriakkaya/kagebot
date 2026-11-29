@@ -14,10 +14,8 @@ from __future__ import annotations
 
 import json
 import re
-import sqlite3
 import threading
 import time
-from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -26,6 +24,7 @@ from ..config import JsonFile
 from ..domain.text import fold
 from ..ingest.http import HttpClient
 from ..log import log
+from ..storage.cve_repository import CveRepository
 
 NVD = "https://services.nvd.nist.gov/rest/json/cves/2.0"
 KEV = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
@@ -40,19 +39,6 @@ POPULAR = ["Microsoft", "Google", "Apple", "Cisco", "Fortinet", "Palo Alto Netwo
            "Mozilla", "SonicWall", "Juniper", "Zyxel", "Check Point", "F5", "Veeam", "GitLab"]
 
 DEFAULT_WATCH = {"items": [], "days": 30, "nvd_key": "", "last_scan": 0, "cursor": {}}
-
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS cves(
-    id TEXT PRIMARY KEY, watch TEXT, vendor TEXT, products TEXT,
-    published REAL, modified REAL, cvss REAL, severity TEXT, vector TEXT,
-    summary TEXT, cwe TEXT, refs TEXT,
-    kev INTEGER DEFAULT 0, kev_date TEXT, ransomware INTEGER DEFAULT 0,
-    epss REAL, epss_pct REAL,
-    first_seen REAL, seen INTEGER DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS ix_cve_pub ON cves(published);
-"""
-
 
 def _iso(ts: float) -> str:
     return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000")
@@ -149,8 +135,8 @@ def match_watch(term: str, rec: dict) -> bool:
 
 class CveService:
     def __init__(self, db_path: Path, watch_path: Path, http: HttpClient, state=None):
-        self.db, self.http, self.state = str(db_path), http, state
-        self.file = JsonFile(watch_path)
+        self.repo, self.http, self.state = CveRepository(db_path), http, state
+        self.file = JsonFile(watch_path, private=True)   # NVD API anahtarı içerebilir
         self._lock = threading.Lock()
         self._wake = threading.Event()
         self.scanning = False
@@ -159,18 +145,6 @@ class CveService:
         self.notify = None                        # NotifyService, App bağlar
         self._kev: dict[str, dict] = {}
         self._kev_at = 0.0
-        with self._conn() as con:
-            con.executescript(_SCHEMA)
-
-    @contextmanager
-    def _conn(self):
-        con = sqlite3.connect(self.db, timeout=30)
-        con.row_factory = sqlite3.Row
-        try:
-            with con:
-                yield con
-        finally:
-            con.close()
 
     # ── izleme listesi ──
     def config(self) -> dict:
@@ -304,125 +278,75 @@ class CveService:
             self._lock.release()
 
     def _store(self, recs: list[dict], term: str) -> tuple[int, int, list[str]]:
-        n_new = n_upd = 0
-        ids = []
-        now = time.time()
-        with self._conn() as con:
-            for r in recs:
-                kev = self._kev.get(r["id"])
-                vendors = _uniq(v for v, _ in r["pairs"])[:4]
-                products = _uniq(p for _, p in r["pairs"])[:12]
-                row = (r["id"], term, ", ".join(vendors) or term, ", ".join(products), r["published"], r["modified"],
-                       r["cvss"], r["severity"], r["vector"], r["summary"][:2000], r["cwe"], json.dumps(r["refs"]),
-                       1 if (r["kev"] or kev) else 0, r["kev_date"] or (kev or {}).get("dateAdded", ""),
-                       1 if (kev or {}).get("knownRansomwareCampaignUse") == "Known" else 0)
-                old = con.execute("SELECT modified FROM cves WHERE id=?", (r["id"],)).fetchone()
-                if old is None:
-                    con.execute("INSERT INTO cves(id,watch,vendor,products,published,modified,cvss,severity,vector,summary,cwe,refs,"
-                                "kev,kev_date,ransomware,first_seen) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", row + (now,))
-                    n_new += 1
-                    ids.append(r["id"])
-                elif (old["modified"] or 0) < r["modified"]:
-                    con.execute("UPDATE cves SET watch=?,vendor=?,products=?,published=?,modified=?,cvss=?,severity=?,vector=?,"
-                                "summary=?,cwe=?,refs=?,kev=?,kev_date=?,ransomware=? WHERE id=?", row[1:] + (r["id"],))
-                    n_upd += 1
-        return n_new, n_upd, ids
+        rows = []
+        for r in recs:
+            kev = self._kev.get(r["id"]) or {}
+            rows.append({
+                "id": r["id"], "watch": term, "vendor": ", ".join(_uniq(v for v, _ in r["pairs"])[:4]) or term,
+                "products": ", ".join(_uniq(p for _, p in r["pairs"])[:12]),
+                "published": r["published"], "modified": r["modified"], "cvss": r["cvss"], "severity": r["severity"],
+                "vector": r["vector"], "summary": r["summary"][:2000], "cwe": r["cwe"], "refs": r["refs"],
+                "kev": 1 if (r["kev"] or kev) else 0, "kev_date": r["kev_date"] or kev.get("dateAdded", ""),
+                "ransomware": 1 if kev.get("knownRansomwareCampaignUse") == "Known" else 0})
+        new, updated = self.repo.upsert(rows)
+        return len(new), updated, new
 
     def prune(self, items: list[dict]) -> int:
         """İzleme listesinden çıkarılan terimlerin ve artık eşleşmeyen (ör. eski sürümde yanlış eşleşmiş
         üçüncü taraf) kayıtların CVE'lerini siler."""
         terms = {_norm(w["term"]): w["term"] for w in items}
         gone = []
-        with self._conn() as con:
-            for r in con.execute("SELECT id, watch, vendor, products, summary FROM cves"):
-                term = terms.get(_norm(r["watch"] or ""))
-                if not term:
-                    gone.append(r["id"])
-                    continue
-                vendors = [v.strip() for v in (r["vendor"] or "").split(",") if v.strip()]
-                pairs = [(v, p.strip()) for v in vendors for p in ((r["products"] or "").split(",") or [""])] or []
-                if vendors and vendors != [term] and not match_watch(term, {"pairs": pairs, "summary": r["summary"] or ""}):
-                    gone.append(r["id"])
-            con.executemany("DELETE FROM cves WHERE id=?", [(i,) for i in gone])
+        for r in self.repo.all_brief():
+            term = terms.get(_norm(r["watch"] or ""))
+            if not term:
+                gone.append(r["id"])
+                continue
+            vendors = [v.strip() for v in (r["vendor"] or "").split(",") if v.strip()]
+            pairs = [(v, p.strip()) for v in vendors for p in (r["products"] or "").split(",")]
+            if vendors and vendors != [term] and not match_watch(term, {"pairs": pairs, "summary": r["summary"] or ""}):
+                gone.append(r["id"])
+        self.repo.delete(gone)
         return len(gone)
 
     def _kev_watch(self, items: list[dict], days: int) -> None:
+        """KEV'deki kayıtları işaretle; izlenen firmalara ait son eklenenleri (NVD penceresi dışında kalsa bile) ekle."""
         if not self._kev:
             return
+        self.repo.mark_kev(self._kev)
         since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
-        with self._conn() as con:
-            for cid, v in self._kev.items():
-                con.execute("UPDATE cves SET kev=1, kev_date=?, ransomware=? WHERE id=? AND kev=0",
-                            (v.get("dateAdded", ""), 1 if v.get("knownRansomwareCampaignUse") == "Known" else 0, cid))
-            for cid, v in self._kev.items():
-                if v.get("dateAdded", "") < since:
-                    continue
-                rec = {"pairs": [(v.get("vendorProject", ""), v.get("product", ""))], "summary": v.get("shortDescription", "")}
-                term = next((w["term"] for w in items if match_watch(w["term"], rec)), None)
-                if not term or con.execute("SELECT 1 FROM cves WHERE id=?", (cid,)).fetchone():
-                    continue
-                con.execute("INSERT INTO cves(id,watch,vendor,products,published,modified,summary,kev,kev_date,ransomware,first_seen,refs)"
-                            " VALUES(?,?,?,?,?,?,?,1,?,?,?,?)",
-                            (cid, term, v.get("vendorProject", ""), v.get("product", ""), _ts(v.get("dateAdded")),
-                             _ts(v.get("dateAdded")), v.get("shortDescription", ""), v.get("dateAdded", ""),
-                             1 if v.get("knownRansomwareCampaignUse") == "Known" else 0, time.time(),
-                             json.dumps([f"https://nvd.nist.gov/vuln/detail/{cid}"])))
+        rows = []
+        for cid, v in self._kev.items():
+            if v.get("dateAdded", "") < since:
+                continue
+            rec = {"pairs": [(v.get("vendorProject", ""), v.get("product", ""))], "summary": v.get("shortDescription", "")}
+            term = next((w["term"] for w in items if match_watch(w["term"], rec)), None)
+            if not term or self.repo.exists(cid):
+                continue
+            added = _ts(v.get("dateAdded"))
+            rows.append({"id": cid, "watch": term, "vendor": v.get("vendorProject", ""), "products": v.get("product", ""),
+                         "published": added, "modified": added, "cvss": None, "severity": "", "vector": "",
+                         "summary": v.get("shortDescription", ""), "cwe": ",".join(v.get("cwes") or []),
+                         "refs": [f"https://nvd.nist.gov/vuln/detail/{cid}"], "kev": 1, "kev_date": v.get("dateAdded", ""),
+                         "ransomware": 1 if v.get("knownRansomwareCampaignUse") == "Known" else 0})
+        self.repo.upsert(rows)
 
     def _refresh_epss(self) -> None:
-        with self._conn() as con:
-            ids = [r[0] for r in con.execute("SELECT id FROM cves WHERE published > ? ORDER BY published DESC LIMIT 600",
-                                             (time.time() - 120 * 86400,))]
-        scores = self._epss(ids)
+        scores = self._epss(self.repo.recent_ids(time.time() - 120 * 86400))
         if scores:
-            with self._conn() as con:
-                con.executemany("UPDATE cves SET epss=?, epss_pct=? WHERE id=?",
-                                [(e, p, cid) for cid, (e, p) in scores.items()])
+            self.repo.set_epss(scores)
 
-    # ── okuma ──
-    @staticmethod
-    def _row(r: sqlite3.Row) -> dict:
-        d = dict(r)
-        d["refs"] = json.loads(d.get("refs") or "[]")
-        d["kev"], d["seen"], d["ransomware"] = bool(d["kev"]), bool(d["seen"]), bool(d["ransomware"])
-        return d
-
-    def list(self, vendor: str | None = None, min_cvss: float = 0, kev_only: bool = False, days: int = 120,
-             q: str = "", limit: int = 500) -> list[dict]:
-        sql, args = "SELECT * FROM cves WHERE published >= ?", [time.time() - days * 86400]
-        if vendor:
-            sql += " AND (watch = ? OR vendor LIKE ?)"
-            args += [vendor, f"%{vendor}%"]
-        if min_cvss:
-            sql += " AND (cvss >= ? OR kev = 1)"
-            args.append(min_cvss)
-        if kev_only:
-            sql += " AND kev = 1"
-        if q:
-            sql += " AND (id LIKE ? OR summary LIKE ? OR products LIKE ?)"
-            args += [f"%{q}%"] * 3
-        sql += " ORDER BY published DESC LIMIT ?"
-        args.append(limit)
-        with self._conn() as con:
-            return [self._row(r) for r in con.execute(sql, args)]
+    # ── okuma (depoya devredilir) ──
+    def list(self, **kw) -> list[dict]:
+        return self.repo.list(**kw)
 
     def get_many(self, ids: list[str]) -> list[dict]:
-        if not ids:
-            return []
-        with self._conn() as con:
-            q = ",".join("?" * len(ids))
-            return [self._row(r) for r in con.execute(f"SELECT * FROM cves WHERE id IN ({q}) ORDER BY cvss DESC", ids)]
+        return self.repo.get_many(ids)
 
     def mark_seen(self, ids: list[str] | None = None) -> None:
-        with self._conn() as con:
-            if ids:
-                con.executemany("UPDATE cves SET seen=1 WHERE id=?", [(i,) for i in ids])
-            else:
-                con.execute("UPDATE cves SET seen=1")
+        self.repo.mark_seen(ids)
 
     def stats(self) -> dict:
-        with self._conn() as con:
-            r = con.execute("SELECT COUNT(*) n, SUM(seen=0) unseen, SUM(kev) kev, SUM(cvss>=9) crit FROM cves").fetchone()
-        return {k: r[k] or 0 for k in ("n", "unseen", "kev", "crit")}
+        return self.repo.stats()
 
     # ── zamanlayıcı ──
     def wake(self) -> None:

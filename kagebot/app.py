@@ -8,13 +8,14 @@ Kompozisyon kökü: tüm bağımlılıklar burada bir kez kurulur ve birbirine b
 """
 from __future__ import annotations
 
+import os
 import platform
 import threading
 import webbrowser
 from pathlib import Path
 
 from .api.routes import build_router
-from .api.server import create_server
+from .api.server import create_server, is_loopback
 from . import control
 from .config import WEB_DIR, IntegrationStore, Paths, SettingsStore, SourceStore
 from .ingest.http import HttpClient
@@ -72,6 +73,12 @@ class App:
         s = self.settings.get()
         host = host or s["host"]
         port = port or int(s["port"])
+        # API'de parola yok: yalnızca bu bilgisayardan erişilebilir olmalı. Yerel ağa açmak bilinçli bir
+        # tercih olmalı (KAGEBOT_ALLOW_REMOTE=1); aksi halde 127.0.0.1'e dönülür.
+        if not is_loopback(host) and os.environ.get("KAGEBOT_ALLOW_REMOTE") != "1":
+            log(f"güvenlik: '{host}' adresi yerel ağa açık olurdu; 127.0.0.1 kullanılıyor "
+                "(bilerek açmak için KAGEBOT_ALLOW_REMOTE=1)")
+            host = "127.0.0.1"
         try:
             srv = create_server(host, port, self.router, WEB_DIR)
         except OSError as e:
@@ -81,7 +88,7 @@ class App:
         self._run = control.write_run(self.paths, host, port)
         added = control.ensure_windows_cli()
         if added:
-            log(f"terminal komutu eklendi -> yeni bir terminalde 'kagebot durum' yazabilirsin")
+            log("terminal komutu eklendi -> yeni bir terminalde 'kagebot durum' yazabilirsin")
         if scheduler:
             self.sync.start_scheduler()
             self.cve.start_scheduler()

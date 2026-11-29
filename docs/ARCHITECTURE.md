@@ -14,18 +14,19 @@
                 ┌──────────────── web/ (tarayıcı) ────────────────┐
                 │  core · views · post · ui · fx  (ES modülleri)  │
                 └───────────────────────┬─────────────────────────┘
-                                        │ JSON / HTTP
+                                        │ JSON / HTTP  (POST: X-KageBot + aynı köken)
 ┌───────────────────────────────────────▼───────────────────────────────────────┐
-│ api/        router.py (yönlendirme) · routes.py (doğrulama + yanıt) · server.py│
+│ api/        server.py (güvenlik katmanı) · router.py · routes/ (konu modülleri) │
 ├───────────────────────────────────────────────────────────────────────────────┤
-│ services/   sync.py · ranking.py · posts.py · state.py                         │
+│ services/   sync · ranking · posts · images · cve · notify/ · state            │
 ├───────────────────┬───────────────────────┬───────────────────────────────────┤
 │ ingest/           │ storage/              │ config.py                          │
-│ http · feeds ·    │ repository.py (SQLite)│ Paths · SettingsStore · SourceStore │
-│ fetcher           │                       │                                     │
+│ http · feeds ·    │ repository.py         │ Paths · SettingsStore · SourceStore │
+│ fetcher           │ cve_repository.py     │ IntegrationStore · JsonFile         │
 ├───────────────────┴───────────────────────┴───────────────────────────────────┤
 │ domain/     text.py · rules.py · clustering.py · scoring.py   (saf)            │
 └───────────────────────────────────────────────────────────────────────────────┘
+  control.py  arka plan aç/kapat (kagebot ac | kapat | durum)    app.py  kompozisyon kökü
 ```
 
 | Modül | Sorumluluk |
@@ -34,15 +35,22 @@
 | `domain/rules.py` | Anahtar kavram kuralları, marka/CVE/Türkiye tespiti → `Analysis` |
 | `domain/clustering.py` | IDF ağırlıklı benzerlikle aynı olayı anlatan haberleri kümeleme |
 | `domain/scoring.py` | Önem puanı, Instagram potansiyeli, seviye; kümeyi olaya dönüştürme |
-| `ingest/http.py` | Yeniden deneyen, sertifika sorunlarına dayanıklı HTTP istemcisi |
-| `ingest/feeds.py` | RSS / Atom / RDF ayrıştırma (bozuk akışlara toleranslı) |
-| `ingest/fetcher.py` | Kaynağı indirip normalize edilmiş kayıtlara dönüştürme |
-| `storage/repository.py` | Tüm SQL; ekleme, temizlik, durum, taslak |
+| `ingest/http.py` | Yeniden deneyen HTTP istemcisi; `public_only` ile SSRF korumalı istek (her yönlendirme doğrulanır) |
+| `ingest/feeds.py` | RSS / Atom / RDF ayrıştırma (bozuk akışlara toleranslı, entity içeren XML reddedilir) |
+| `ingest/fetcher.py` | Kaynağı indirip normalize edilmiş kayıtlara dönüştürme (yalnızca http(s) bağlantılar) |
+| `storage/repository.py` | Haber ve gönderim kaydı SQL'i |
+| `storage/cve_repository.py` | CVE SQL'i |
 | `services/state.py` | Çalışma anı durumu + canlı işlem günlüğü (thread-safe) |
 | `services/ranking.py` | Analiz → kümeleme → puanlama zinciri ve önbellek |
-| `services/sync.py` | Paralel senkron, zamanlayıcı, her adımı olay olarak yayınlama |
+| `services/sync.py` | Paralel senkron, zamanlayıcı, olay yayını, `after_refresh` kancaları |
 | `services/posts.py` | Şablon ve yerel AI (Ollama) ile post üretimi |
-| `api/*` | Uç noktalar; iş mantığı içermez |
+| `services/images.py` | Haber görseli bulma, indirme, önbellek; konu görselleri |
+| `services/cve.py` | NVD/KEV/EPSS'ten çekme, firma eşleştirme, tarama zamanlayıcısı (SQL yok → `CveRepository`) |
+| `services/notify/` | `format` (metin) · `clients` (Telegram/Discord) · `service` (gönderim kuralları) · `bot` (komutlar) |
+| `api/server.py` | HTTP sunucusu + güvenlik katmanı: Host denetimi, CSRF, güvenlik başlıkları, hata gizleme |
+| `api/routes/` | `news` · `sources` · `integrations` · `cve` · `system`; doğrulama + yanıt, iş mantığı içermez |
+
+Güvenlik modeli ve tehdit tablosu: [SECURITY.md](../SECURITY.md)
 
 ## Senkron akışı
 

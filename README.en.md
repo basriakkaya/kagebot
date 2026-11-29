@@ -104,11 +104,11 @@ separate data folder (`~/Library/Application Support/KageBot`, `~/.local/share/k
 
 ---
 
-## Privacy
+## Privacy and security
 
 KageBot connects only to the news sources, Bing News RSS (image matching), NVD / CISA / FIRST (CVE data) and the
 Telegram / Discord targets you enable. Bot tokens and webhook URLs stay in your data folder, are masked in the UI and
-are never sent anywhere else. The web UI listens on `127.0.0.1` only. News images belong to their publishers.
+are never sent anywhere else. The web UI listens on `127.0.0.1` only, with CSRF and DNS-rebinding protection, a strict CSP and SSRF-safe image fetching — see [SECURITY.md](SECURITY.md). News images belong to their publishers.
 
 ## Architecture
 
@@ -127,7 +127,7 @@ kagebot/
 └── app.py       composition root
 ```
 
-63 tests (unit + end-to-end against a real server), CI on macOS / Windows / Linux × Python 3.9 / 3.13.
+76 tests (unit + end-to-end against a real server), CI on macOS / Windows / Linux × Python 3.9 / 3.13.
 
 ## Contributing
 

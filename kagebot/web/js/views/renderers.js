@@ -1,5 +1,5 @@
 // Haber listesi şablonu: saf HTML üretici (yan etkisiz)
-import {esc} from "../core/dom.js";
+import {esc, safeUrl} from "../core/dom.js";
 import {LABEL, SEV_TXT, SEV_VAR, ago} from "../core/format.js";
 import {S} from "../core/store.js";
 
@@ -8,7 +8,7 @@ const sendBtn = () => canSend() ? `<button class="btn sm" data-a="send" title="T
 
 const sevHTML = it => `<span class="sev s-${it.severity}">${SEV_TXT[it.severity]}</span>`;
 const srcTxt = it => esc(it.sources[0]) + (it.sources.length > 1 ? ` <span class="multi">+${it.sources.length - 1}</span>` : "");
-const titleLink = it => `<a href="${esc(it.link)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>`;
+const titleLink = it => `<a href="${safeUrl(it.link)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>`;
 
 function tagsHTML(it, max = 4) {
   return [

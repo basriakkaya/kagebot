@@ -34,20 +34,40 @@ def _ssl_context() -> ssl.SSLContext:
     return ctx
 
 
+class BlockedURL(urllib.error.URLError):
+    """Yerel ağa / bu bilgisayara giden adres ya da yönlendirme (SSRF koruması)."""
+
+
+class _PublicOnlyRedirect(urllib.request.HTTPRedirectHandler):
+    """Her yönlendirme adımını doğrular: dışarıdaki bir sayfa 302 ile 127.0.0.1, 192.168.x.x,
+    169.254.169.254 (bulut meta verisi) gibi yerel adreslere yönlendiremez."""
+    max_redirections = 5
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not is_public_http_url(newurl):
+            raise BlockedURL(f"yerel adrese yönlendirme engellendi: {newurl[:80]}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class HttpClient:
     def __init__(self, timeout: float = 20, tries: int = 2, backoff: float = 2.0):
         self.timeout, self.tries, self.backoff = timeout, tries, backoff
         self.ctx = _ssl_context()
+        self._public = urllib.request.build_opener(_PublicOnlyRedirect(), urllib.request.HTTPSHandler(context=self.ctx))
 
     def get(self, url: str, accept: str = "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8",
-            max_bytes: int = 20 * 1024 * 1024) -> bytes:
+            max_bytes: int = 20 * 1024 * 1024, public_only: bool = False) -> bytes:
+        """public_only: adres haber sitelerinden geldiyse (görsel, sayfa) yalnızca dış dünyaya izin ver."""
+        if public_only and not is_public_http_url(url):
+            raise BlockedURL(f"yerel adres engellendi: {url[:80]}")
         last = None
         for attempt in range(self.tries):
             try:
                 req = urllib.request.Request(url, headers={
                     "User-Agent": USER_AGENT, "Accept": accept,
                     "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8"})
-                with urllib.request.urlopen(req, timeout=self.timeout, context=self.ctx) as r:
+                opener = self._public.open if public_only else (lambda r, timeout: urllib.request.urlopen(r, timeout=timeout, context=self.ctx))
+                with opener(req, timeout=self.timeout) as r:
                     data = r.read(max_bytes + 1)
                     if len(data) > max_bytes:
                         raise ValueError(f"yanıt çok büyük (> {max_bytes // 1024} KB)")
@@ -56,6 +76,8 @@ class HttpClient:
                 if e.code < 500:          # 4xx: tekrar denemenin anlamı yok
                     raise
                 last = e
+            except BlockedURL:
+                raise
             except (urllib.error.URLError, TimeoutError) as e:
                 last = e
             if attempt < self.tries - 1:

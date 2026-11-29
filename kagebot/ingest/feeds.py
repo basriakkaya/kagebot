@@ -22,9 +22,19 @@ def _prepare(raw: bytes) -> bytes:
     return raw
 
 
+_ENTITY_RE = re.compile(rb"<!ENTITY", re.I)
+
+
+def safe_xml(raw: bytes) -> bytes:
+    """Entity tanımlı XML'i reddeder (billion laughs / quadratic blowup saldırıları). RSS'te gerekmez."""
+    if _ENTITY_RE.search(raw[:200_000]):
+        raise ValueError("XML entity tanımı içeriyor; güvenlik nedeniyle ayrıştırılmadı")
+    return raw
+
+
 def parse_feed(raw: bytes) -> list[dict]:
     """Akıştaki girdileri {title, link, summary, content, date, outlet, guid} sözlükleri olarak döner."""
-    raw = _prepare(raw)
+    raw = safe_xml(_prepare(raw))
     try:
         root = ET.fromstring(raw)
     except ET.ParseError:
