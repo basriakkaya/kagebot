@@ -90,7 +90,8 @@ def run_path(paths: Paths) -> Path:
 
 def write_run(paths: Paths, host: str, port: int) -> dict:
     rec = {"pid": os.getpid(), "host": host, "port": port,
-           "token": secrets.token_urlsafe(24), "started": int(time.time())}
+           "token": secrets.token_urlsafe(24), "started": int(time.time()),
+           "spawn": os.environ.get("KAGEBOT_SPAWN_ID", "")}
     p = run_path(paths)
     tmp = p.with_suffix(".tmp")
     tmp.write_text(json.dumps(rec), encoding="utf-8")
@@ -224,7 +225,8 @@ def cmd_stop(paths: Paths, quiet: bool = False) -> int:
     return 0
 
 
-def _spawn(home: str | None, host: str | None, port: int | None, log_path: Path) -> subprocess.Popen:
+def _spawn(home: str | None, host: str | None, port: int | None, log_path: Path,
+           spawn_id: str) -> subprocess.Popen:
     args = [sys.executable, "-m", "kagebot", "--no-browser"]
     if home:
         args += ["--home", str(home)]
@@ -232,7 +234,8 @@ def _spawn(home: str | None, host: str | None, port: int | None, log_path: Path)
         args += ["--host", host]
     if port:
         args += ["--port", str(port)]
-    env = dict(os.environ, PYTHONIOENCODING="utf-8", KAGEBOT_BACKGROUND="1")
+    # macOS'ta framework Python kendi içinde ikinci bir süreç açar: pid yerine bu kimlikle eşleşilir
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", KAGEBOT_BACKGROUND="1", KAGEBOT_SPAWN_ID=spawn_id)
     kw: dict = {"cwd": str(PKG_DIR.parent), "env": env, "stdin": subprocess.DEVNULL, "close_fds": True}
     if os.name == "nt":
         # konsolsuz, terminali kapatsan da yaşayan ayrı süreç
@@ -263,7 +266,8 @@ def cmd_start(paths: Paths, home: str | None = None, host: str | None = None, po
         print("Önceki KageBot yanıt vermiyor, yeniden başlatılıyor…")
         cmd_stop(paths, quiet=True)
     log_path = paths.home / LOG_FILE
-    proc = _spawn(home, host, port, log_path)
+    spawn_id = secrets.token_hex(8)
+    proc = _spawn(home, host, port, log_path, spawn_id)
     print("KageBot arka planda açılıyor…", end="", flush=True)
     deadline = time.time() + START_TIMEOUT
     while time.time() < deadline:
@@ -274,7 +278,7 @@ def cmd_start(paths: Paths, home: str | None = None, host: str | None = None, po
             _tail(log_path, 12)
             return 1
         rec, info = running(paths)
-        if rec and info and rec.get("pid") == proc.pid:
+        if rec and info and rec.get("spawn") == spawn_id:
             print(f" hazır  ->  {_url(rec)}")
             print("Kapatmak için:  kagebot kapat")
             if browser:
