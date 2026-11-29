@@ -20,7 +20,21 @@ BANNER = r"""
 
 
 def parse_args(argv=None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(prog="kagebot", description="KageBot — yerel siber güvenlik haber terminali")
+    p = argparse.ArgumentParser(
+        prog="kagebot", description="KageBot — yerel siber güvenlik haber terminali",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "komutlar:\n"
+            "  kagebot            ön planda çalıştır (pencereyi kapatınca durur)\n"
+            "  kagebot ac         arka planda aç ve tarayıcıyı getir   (start)\n"
+            "  kagebot kapat      arka plandaki KageBot'u kapat        (stop)\n"
+            "  kagebot durum      açık mı kapalı mı                    (status)\n"
+            "  kagebot yeniden    kapatıp yeniden aç                   (restart)\n"
+            "  kagebot log        son kayıtları göster                 (logs)"
+        ))
+    from .control import COMMANDS
+    p.add_argument("komut", nargs="?", choices=sorted(COMMANDS), metavar="komut",
+                   help="ac | kapat | durum | yeniden | log  (boş bırakırsan ön planda çalışır)")
     p.add_argument("--host", help="dinlenecek adres (varsayılan 127.0.0.1)")
     p.add_argument("--port", type=int, help="port (varsayılan 1337)")
     p.add_argument("--home", help="veri klasörü (varsayılan: işletim sisteminin uygulama veri klasörü)")
@@ -61,10 +75,21 @@ def main(argv=None) -> None:
     args = parse_args(argv)
     if args.check:
         sys.exit(self_check())
-    try:
-        print("\033[91m" + BANNER + "\033[0m")
-    except Exception:
-        print("KAGEBOT")
+    if args.komut:
+        from .control import dispatch
+        sys.exit(dispatch(args.komut, args.home, args.host, args.port, browser=not args.no_browser))
+    import os
+    from .control import cmd_start, running
+    from .config import Paths
+    paths = Paths.at(args.home)
+    rec, info = running(paths)
+    if rec and info:  # arka planda zaten açık: ikinci kopya yerine onu göster
+        sys.exit(cmd_start(paths, args.home, args.host, args.port, browser=not args.no_browser))
+    if os.environ.get("KAGEBOT_BACKGROUND") != "1":
+        try:
+            print("\033[91m" + BANNER + "\033[0m")
+        except Exception:
+            print("KAGEBOT")
     App(home=args.home).serve(host=args.host, port=args.port, open_browser=False if args.no_browser else None)
 
 

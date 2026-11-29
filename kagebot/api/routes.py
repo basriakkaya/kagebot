@@ -54,6 +54,14 @@ def build_router(app) -> Router:
     def info(req: Request):
         return {"version": __version__, "data_dir": str(app.paths.home), "platform": app.platform}
 
+    @r.post("/api/shutdown")
+    def shutdown(req: Request):
+        """'kagebot kapat' komutu: yalnızca veri klasöründeki anahtarı bilen kapatabilir."""
+        if not app.shutdown_token_ok(str(req.body.get("token") or "")):
+            raise HttpError(403, "yetkisiz")
+        app.shutdown()
+        return {"ok": True}
+
     @r.get("/api/image")
     def image(req: Request):
         """Post kartı arka planı için haberin görseli (aynı kaynaktan; canvas dışa aktarılabilsin)."""

@@ -28,7 +28,7 @@ Tamamen **senin bilgisayarında** çalışır · hesap, API anahtarı, bulut yok
 curl -fsSL https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.sh | bash
 ```
 
-3. Masaüstündeki **KageBot.command** dosyasına çift tıkla (ya da Terminal'de `kagebot` yaz). Tarayıcı kendiliğinden açılır.
+3. Terminal'de `kagebot ac` yaz (ya da masaüstündeki **KageBot.command** dosyasına çift tıkla). Tarayıcı kendiliğinden açılır.
 
 > Python yoksa Apple'ın "Komut satırı geliştirici araçları" penceresi açılır. **Yükle**'ye bas, bitince komutu tekrar çalıştır.
 
@@ -41,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/in
 irm https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.ps1 | iex
 ```
 
-3. Masaüstündeki **KageBot** kısayoluna çift tıkla.
+3. Yeni bir terminalde `kagebot ac` yaz ya da masaüstündeki **KageBot** kısayoluna çift tıkla.
 
 > Python yoksa `winget` ile otomatik kurulur. Windows onay sorarsa **Evet** de.
 
@@ -49,8 +49,23 @@ irm https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.p
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.sh | bash
-kagebot
+kagebot ac
 ```
+
+### ▶ Aç / kapat — bir kez kur, sonra hep terminalden
+
+Kurulum `kagebot` komutunu ekler (macOS/Linux: `~/.local/bin`, Windows: kullanıcı PATH'i). Her yeni terminalde:
+
+| Komut | Ne yapar |
+|---|---|
+| `kagebot ac` | Arka planda açar, tarayıcıyı getirir. Terminali kapatsan da çalışır. Zaten açıksa yalnızca tarayıcıyı açar. |
+| `kagebot kapat` | Arka plandaki (ya da kısayolla açılmış) KageBot'u kapatır |
+| `kagebot durum` | Açık mı kapalı mı, hangi adreste, ne zamandır |
+| `kagebot yeniden` | Kapatıp yeniden açar |
+| `kagebot log` | Son kayıtları gösterir |
+| `kagebot` | Ön planda çalışır; pencereyi kapatınca durur |
+
+İngilizce karşılıkları da çalışır: `start`, `stop`, `status`, `restart`, `logs`.
 
 ### Kurulumsuz (zip)
 
@@ -125,7 +140,7 @@ kagebot/
 ```
 
 - Sıfır harici bağımlılık (Python standart kütüphanesi + düz JavaScript)
-- 26 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
+- 45 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
 
 ## Sorun giderme
 
@@ -134,5 +149,5 @@ kagebot/
 | Port meşgul | `kagebot --port 1338` |
 | macOS'ta SSL / sertifika hatası | `/Applications/Python 3.x/Install Certificates.command` dosyasını çalıştır |
 | Bir kaynak kırmızı (403) | Site bot koruması kullanıyor olabilir; Kaynaklar sekmesinden kapat |
-| `kagebot` komutu bulunamadı | Yeni bir terminal penceresi aç ya da `~/.local/bin/kagebot` ile çalıştır |
+| `kagebot` komutu bulunamadı | Yeni bir terminal penceresi aç. macOS/Linux: `~/.local/bin/kagebot`, Windows: `%LOCALAPPDATA%\KageBot\KageBot.cmd` ile de çalışır |
 | Windows'ta "betik çalıştırma devre dışı" | Komutu `irm … \| iex` biçiminde, PowerShell'e yapıştırarak çalıştır (dosya olarak değil) |

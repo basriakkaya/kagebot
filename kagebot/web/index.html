@@ -184,7 +184,7 @@
           <li><b>Şu komutu yapıştır, Enter'a bas</b>
             <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.sh | bash</code><button class="btn sm" data-copy>Kopyala</button></div>
             <span>Python yoksa Apple'ın "Komut satırı geliştirici araçları" penceresi açılır; "Yükle"ye bas, bitince komutu tekrar çalıştır.</span></li>
-          <li><b>Başlat</b><span>Masaüstündeki <code>KageBot.command</code> dosyasına çift tıkla ya da Terminal'de <code>kagebot</code> yaz. Tarayıcı kendiliğinden açılır.</span></li>
+          <li><b>Başlat</b><span>Terminal'de <code>kagebot ac</code> yaz (ya da masaüstündeki <code>KageBot.command</code> dosyasına çift tıkla). Tarayıcı kendiliğinden açılır.</span></li>
         </ol>
       </div>
 
@@ -194,7 +194,7 @@
           <li><b>Şu komutu yapıştır, Enter'a bas</b>
             <div class="cmd"><code>irm https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.ps1 | iex</code><button class="btn sm" data-copy>Kopyala</button></div>
             <span>Python yoksa <code>winget</code> ile otomatik kurulur. Windows bir onay sorarsa "Evet" de.</span></li>
-          <li><b>Başlat</b><span>Masaüstünde ve Başlat menüsünde <b>KageBot</b> kısayolu oluşur. Çift tıkla, tarayıcı açılır.</span></li>
+          <li><b>Başlat</b><span>Yeni bir terminalde <code>kagebot ac</code> yaz ya da masaüstündeki <b>KageBot</b> kısayoluna çift tıkla. Tarayıcı açılır.</span></li>
         </ol>
       </div>
 
@@ -203,12 +203,21 @@
           <li><b>Python 3.9+ kurulu olsun</b><span>Ubuntu/Debian: <code>sudo apt install python3</code></span></li>
           <li><b>Kur</b>
             <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.sh | bash</code><button class="btn sm" data-copy>Kopyala</button></div></li>
-          <li><b>Başlat</b><span>Terminal'de <code>kagebot</code> yaz.</span></li>
+          <li><b>Başlat</b><span>Terminal'de <code>kagebot ac</code> yaz.</span></li>
         </ol>
       </div>
     </div>
 
     <div class="help-grid">
+      <div class="box">
+        <h2>Aç / kapat (terminal)</h2>
+        <p class="hint">Bir kez kurduktan sonra her yeni terminalde:<br>
+          <code>kagebot ac</code> arka planda açar, tarayıcıyı getirir<br>
+          <code>kagebot kapat</code> kapatır<br>
+          <code>kagebot durum</code> açık mı kapalı mı gösterir<br>
+          <code>kagebot yeniden</code> kapatıp açar · <code>kagebot log</code> son kayıtlar<br>
+          Arka planda açıldığında terminali kapatsan da çalışmaya devam eder.</p>
+      </div>
       <div class="box">
         <h2>Güncelleme</h2>
         <p class="hint">Kurulum komutunu tekrar çalıştırman yeterli: en son sürüm indirilir, haberlerin, kuyruğun ve ayarların korunur.</p>

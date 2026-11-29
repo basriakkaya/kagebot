@@ -101,7 +101,8 @@ EOF
   ok "Masaüstü kısayolu → ~/Desktop/KageBot.command"
 fi
 
-printf "\n%s  Hazır.%s Başlatmak için:  %skagebot%s" "$GRN" "$RST" "$RED" "$RST"
+printf "\n%s  Hazır.%s Arka planda aç/kapat:  %skagebot ac%s  /  %skagebot kapat%s  /  %skagebot durum%s\n" "$GRN" "$RST" "$RED" "$RST" "$RED" "$RST" "$RED" "$RST"
+printf "  Ön planda çalıştırmak için:  %skagebot%s" "$RED" "$RST"
 [ "$(uname)" = "Darwin" ] && printf "   veya masaüstündeki %sKageBot.command%s" "$RED" "$RST"
 printf "\n  Arayüz: http://127.0.0.1:1337\n\n"
 

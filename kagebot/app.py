@@ -15,6 +15,7 @@ from pathlib import Path
 
 from .api.routes import build_router
 from .api.server import create_server
+from . import control
 from .config import WEB_DIR, Paths, SettingsStore, SourceStore
 from .ingest.http import HttpClient
 from .log import log
@@ -40,6 +41,17 @@ class App:
         self.images = ImageService(self.repo, self.http, self.paths.images)
         self.sync = SyncService(self.repo, self.sources, self.settings, self.ranking, self.state, self.http)
         self.router = build_router(self)
+        self._server = None
+        self._run: dict | None = None
+
+    def shutdown_token_ok(self, token: str) -> bool:
+        import hmac
+        return bool(self._run and token) and hmac.compare_digest(str(token), self._run.get("token", ""))
+
+    def shutdown(self) -> None:
+        """'kagebot kapat' bunu tetikler: sunucu döngüsünü ayrı iş parçacığından durdurur."""
+        if self._server:
+            threading.Thread(target=self._server.shutdown, daemon=True).start()
 
     def serve(self, host: str | None = None, port: int | None = None, open_browser: bool | None = None,
               scheduler: bool = True) -> None:
@@ -51,12 +63,17 @@ class App:
         except OSError as e:
             log(f"{host}:{port} kullanılamıyor ({e}). Başka bir port deneyin: kagebot --port 1338")
             raise SystemExit(1)
+        self._server = srv
+        self._run = control.write_run(self.paths, host, port)
+        added = control.ensure_windows_cli()
+        if added:
+            log(f"terminal komutu eklendi -> yeni bir terminalde 'kagebot durum' yazabilirsin")
         if scheduler:
             self.sync.start_scheduler()
         shown = "127.0.0.1" if host in ("0.0.0.0", "") else host
         url = f"http://{shown}:{port}"
         log(f"veri klasörü   ->  {self.paths.home}")
-        log(f"arayüz hazır   ->  {url}   (kapatmak için Ctrl+C)")
+        log(f"arayüz hazır   ->  {url}   (kapatmak için Ctrl+C ya da 'kagebot kapat')")
         if s["open_browser"] if open_browser is None else open_browser:
             threading.Timer(1.0, lambda: webbrowser.open(url)).start()
         try:
@@ -65,3 +82,6 @@ class App:
             log("kapatılıyor… görüşürüz.")
         finally:
             srv.server_close()
+            control.clear_run(self.paths, pid=self._run["pid"])
+            self._server = None
+            log("KageBot durdu.")

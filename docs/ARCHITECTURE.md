@@ -90,3 +90,12 @@ python -m unittest discover -s tests -t . -v
 - `tests/test_domain.py` — metin, kurallar, kümeleme (bilinen hataların regresyon testleri dahil), puanlama
 - `tests/test_ingest.py` — RSS/Atom ayrıştırma, filtre, Google News başlık ayrıştırma
 - `tests/test_api.py` — sahte ağla gerçek sunucu ve geçici SQLite üzerinde uçtan uca akış, girdi doğrulama, dizin dışına çıkma koruması
+
+## Arka plan kontrolü (`control.py`)
+
+`kagebot ac | kapat | durum | yeniden | log` komutları burada. Çalışan sunucu veri klasörüne `kagebot.run`
+dosyasını yazar (pid, adres, port, rastgele kapatma anahtarı) ve kapanırken siler. `kagebot kapat`,
+`POST /api/shutdown` isteğini bu anahtarla gönderir; anahtar yalnızca kullanıcının veri klasöründe
+durduğu için tarayıcıdaki bir sayfa KageBot'u kapatamaz. Sunucu yanıt vermezse süreç sonlandırılır,
+süreci olmayan eski kayıtlar kendiliğinden temizlenir. `kagebot ac` sunucuyu ayrı, konsolsuz bir süreç
+olarak başlatır (Windows: DETACHED_PROCESS, Unix: yeni oturum) ve çıktısını `kagebot.log` dosyasına yazar.

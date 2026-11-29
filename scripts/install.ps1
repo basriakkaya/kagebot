@@ -138,15 +138,34 @@ Ok $Check
 $Launcher = Join-Path $Dest "KageBot.cmd"
 $PyEnv  = To-EnvPath $Py
 $AppEnv = To-EnvPath $App
+# arguman yoksa on planda calisir (kisayol); "kagebot ac/kapat/durum" gibi komutlar terminalden
 $cmd = @(
     "@echo off",
-    "title KageBot (kapatirsan KageBot durur)",
+    "setlocal",
     "chcp 65001 >nul",
-    "cd /d `"$AppEnv`"",
+    "if `"%~1`"==`"`" title KageBot (kapatirsan KageBot durur)",
+    "pushd `"$AppEnv`"",
     "`"$PyEnv`" -m kagebot %*",
-    "if errorlevel 1 pause"
+    "set `"KB_RC=%ERRORLEVEL%`"",
+    "popd",
+    "if `"%~1`"==`"`" if not `"%KB_RC%`"==`"0`" pause",
+    "exit /b %KB_RC%"
 ) -join "`r`n"
 [IO.File]::WriteAllText($Launcher, $cmd + "`r`n", (New-Object Text.ASCIIEncoding))
+
+# "kagebot" komutu her yeni terminalde calissin: baslatici klasorunu kullanici PATH'ine ekle
+try {
+    $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
+    $parts = @(); if ($UserPath) { $parts = $UserPath.Split(";") | Where-Object { $_ } }
+    $has = $parts | Where-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd("\") -ieq $Dest.TrimEnd("\") }
+    if (-not $has) {
+        [Environment]::SetEnvironmentVariable("Path", (($parts + $Dest) -join ";"), "User")
+    }
+    if (($env:Path.Split(";") | Where-Object { $_.TrimEnd("\") -ieq $Dest.TrimEnd("\") }).Count -eq 0) { $env:Path += ";$Dest" }
+    Ok "Terminal komutu eklendi: kagebot ac | kapat | durum | yeniden | log"
+} catch {
+    Say "PATH guncellenemedi ($($_.Exception.Message)). Komutu tam yoluyla calistir: $Launcher"
+}
 
 try {
     $Shell = New-Object -ComObject WScript.Shell
@@ -167,7 +186,8 @@ try {
 }
 
 Write-Host ""
-Write-Host "  Hazir. Masaustundeki KageBot kisayoluna cift tikla." -ForegroundColor Green
+Write-Host "  Hazir. Masaustundeki KageBot kisayoluna cift tikla" -ForegroundColor Green
+Write-Host "  ya da yeni bir terminalde:  kagebot ac   /   kagebot kapat   /   kagebot durum"
 Write-Host "  Arayuz: http://127.0.0.1:1337"
 Write-Host ""
 if ($env:KAGEBOT_NO_START -ne "1") {
