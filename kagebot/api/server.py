@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import socketserver
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -95,7 +96,17 @@ def make_handler(router: Router, web_dir: Path):
     return Handler
 
 
+class _Server(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer burada socket.getfqdn() ile ters DNS sorgusu yapar; macOS'ta bu saniyelerce,
+        # bazen dakikalarca sürer. Yerel bir uygulamada sunucu adına gerek yok.
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = str(host)
+        self.server_port = port
+
+
 def create_server(host: str, port: int, router: Router, web_dir: Path) -> ThreadingHTTPServer:
-    srv = ThreadingHTTPServer((host, port), make_handler(router, web_dir))
+    srv = _Server((host, port), make_handler(router, web_dir))
     srv.daemon_threads = True
     return srv
