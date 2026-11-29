@@ -1,4 +1,5 @@
 """Basit, bağımlılıksız konsol günlükleyici."""
+import os
 import sys
 import time
 
@@ -12,6 +13,8 @@ def log(*parts) -> None:
 
 def setup_console() -> None:
     """Windows konsolunda Türkçe karakterlerin düzgün görünmesi için UTF-8'e geç."""
+    if os.name == "nt":
+        os.system("")          # Windows konsolunda ANSI renk kodlarını etkinleştirir
     for stream in (sys.stdout, sys.stderr):
         if stream and hasattr(stream, "reconfigure"):
             try:

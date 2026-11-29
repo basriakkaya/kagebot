@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
 import ssl
+import sys
 import time
 import urllib.error
 import urllib.request
@@ -15,10 +17,21 @@ USER_AGENT = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
 
 def _ssl_context() -> ssl.SSLContext:
     try:
-        import certifi  # kuruluysa kullan (özellikle python.org macOS kurulumlarında sertifika sorununu çözer)
+        import certifi  # kuruluysa kullan
         return ssl.create_default_context(cafile=certifi.where())
     except Exception:
-        return ssl.create_default_context()
+        ctx = ssl.create_default_context()
+    # python.org'un macOS kurulumu sistem sertifikalarını görmez ("Install Certificates" çalıştırılmadıysa).
+    # macOS'un kendi sertifika dosyasını da ekle; böylece ek kurulum gerekmez.
+    if sys.platform == "darwin":
+        for cafile in ("/etc/ssl/cert.pem", "/private/etc/ssl/cert.pem"):
+            if os.path.exists(cafile):
+                try:
+                    ctx.load_verify_locations(cafile)
+                    break
+                except Exception:
+                    pass
+    return ctx
 
 
 class HttpClient:

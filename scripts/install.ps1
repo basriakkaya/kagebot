@@ -1,17 +1,21 @@
-# ─────────────────────────────────────────────────────────────
-#  KageBot kurulum betiği · Windows 10/11 (PowerShell)
+# -----------------------------------------------------------------------------
+#  KageBot kurulum betigi - Windows 10/11 (PowerShell 5.1 ve 7+)
 #  irm https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.ps1 | iex
 #
 #  Ne yapar:
-#   1. Python 3.9+ var mı bakar; yoksa winget ile kurar
-#   2. Son sürümü GitHub'dan indirir      → %LOCALAPPDATA%\KageBot\app
-#   3. Masaüstü + Başlat menüsü kısayolu ekler (KageBot)
-#  Verilerin (haberler, ayarlar) %APPDATA%\KageBot içinde kalır; tekrar çalıştırmak güvenli günceller.
-#  Yönetici yetkisi gerekmez.
-# ─────────────────────────────────────────────────────────────
+#   1. Python 3.9+ var mi bakar; yoksa winget ile kullanici kapsaminda kurar
+#   2. Son surumu GitHub'dan indirir     -> %LOCALAPPDATA%\KageBot\app
+#   3. Masaustu + Baslat menusu kisayolu ekler (KageBot)
+#  Veriler (haberler, ayarlar) %APPDATA%\KageBot icinde kalir; tekrar calistirmak guvenle gunceller.
+#  Yonetici yetkisi gerekmez.
+#
+#  NOT: Bu dosya bilerek yalnizca ASCII karakter icerir. Windows PowerShell 5.1 betigi
+#  yanlis kod sayfasiyla okursa Turkce/Unicode karakterler tirnak isaretine donusup
+#  betigi bozabilir.
+# -----------------------------------------------------------------------------
 $ErrorActionPreference = "Stop"
-$ProgressPreference = "SilentlyContinue"   # indirmeyi çok hızlandırır
-[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$ProgressPreference = "SilentlyContinue"   # Invoke-WebRequest'i cok hizlandirir
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 
 $Repo   = "basriakkaya/kagebot"
 $Branch = if ($env:KAGEBOT_BRANCH) { $env:KAGEBOT_BRANCH } else { "main" }
@@ -19,25 +23,41 @@ $Dest   = Join-Path $env:LOCALAPPDATA "KageBot"
 $App    = Join-Path $Dest "app"
 $ZipUrl = if ($env:KAGEBOT_ZIP_URL) { $env:KAGEBOT_ZIP_URL } else { "https://github.com/$Repo/archive/refs/heads/$Branch.zip" }
 
-function Say($m) { Write-Host "▸ $m" -ForegroundColor Red }
-function Ok($m)  { Write-Host "✓ $m" -ForegroundColor Green }
+function Say($m)  { Write-Host "> $m" -ForegroundColor Red }
+function Ok($m)   { Write-Host "[OK] $m" -ForegroundColor Green }
+function Fail($m) { Write-Host "[X] $m" -ForegroundColor Red }
+
+# Yolu, kullanici adindaki Turkce karakterlerden etkilenmeyecek sekilde ortam degiskeniyle yazar:
+# C:\Users\Basri\AppData\Local\... -> %LOCALAPPDATA%\...
+function To-EnvPath([string]$p) {
+    foreach ($v in @("LOCALAPPDATA", "APPDATA", "USERPROFILE")) {
+        $base = [Environment]::GetEnvironmentVariable($v)
+        if ($base -and $p.StartsWith($base, [StringComparison]::OrdinalIgnoreCase)) {
+            return "%$v%" + $p.Substring($base.Length)
+        }
+    }
+    return $p
+}
 
 Write-Host ""
-Write-Host "  KAGEBOT · kurulum" -ForegroundColor Red
-Write-Host "  yerel siber güvenlik haber terminali" -ForegroundColor DarkGray
+Write-Host "  KAGEBOT - kurulum" -ForegroundColor Red
+Write-Host "  yerel siber guvenlik haber terminali" -ForegroundColor DarkGray
 Write-Host ""
 
-# ── 1. Python ──
+# ---- 1. Python ---------------------------------------------------------------
 function Find-Python {
-    foreach ($c in @(@("py", "-3"), @("python"), @("python3"))) {
-        $exe = $c[0]; $args_ = @($c | Select-Object -Skip 1)
-        if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { continue }
+    $candidates = New-Object System.Collections.ArrayList
+    [void]$candidates.Add(@{ Exe = "py";      Args = @("-3") })
+    [void]$candidates.Add(@{ Exe = "python";  Args = @() })
+    [void]$candidates.Add(@{ Exe = "python3"; Args = @() })
+    foreach ($c in $candidates) {
+        if (-not (Get-Command $c.Exe -ErrorAction SilentlyContinue)) { continue }
         try {
-            $ok = & $exe @args_ -c "import sys; print(1 if sys.version_info >= (3, 9) else 0)" 2>$null
-            if ($ok -eq "1") {
-                $path = & $exe @args_ -c "import sys; print(sys.executable)"
-                if ($path -and ($path -notmatch "WindowsApps")) { return $path.Trim() }
-            }
+            $a = $c.Args
+            $out = & $c.Exe @a -c "import sys; print(sys.executable if sys.version_info >= (3, 9) else '')" 2>$null
+            $path = ("$out").Trim()
+            # Microsoft Store'un sahte "python" kisayolu (WindowsApps) gercek Python degildir
+            if ($path -and ($path -notmatch "\\WindowsApps\\") -and (Test-Path $path)) { return $path }
         } catch { }
     }
     return $null
@@ -46,67 +66,104 @@ function Find-Python {
 $Py = Find-Python
 if (-not $Py) {
     if (Get-Command winget -ErrorAction SilentlyContinue) {
-        Say "Python bulunamadı, winget ile kuruluyor (bir onay penceresi çıkarsa 'Evet' de)…"
-        winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements --silent | Out-Null
+        Say "Python bulunamadi, winget ile kuruluyor (onay penceresi cikarsa 'Evet' de)..."
+        try {
+            winget install -e --id Python.Python.3.12 --scope user --accept-package-agreements --accept-source-agreements --silent | Out-Null
+        } catch { }
         $env:Path = [Environment]::GetEnvironmentVariable("Path", "User") + ";" + [Environment]::GetEnvironmentVariable("Path", "Machine")
         $Py = Find-Python
+        if (-not $Py) {
+            # winget yeni kurulumu PATH'e henuz yansitmamis olabilir: bilinen konuma bak
+            $guess = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Programs\Python") -Filter python.exe -Recurse -ErrorAction SilentlyContinue |
+                     Where-Object { $_.FullName -notmatch "\\Scripts\\" } | Sort-Object FullName -Descending | Select-Object -First 1
+            if ($guess) { $Py = $guess.FullName }
+        }
     }
     if (-not $Py) {
-        Say "Python otomatik kurulamadı. https://www.python.org/downloads/ adresinden kur"
-        Say "(kurulumda 'Add python.exe to PATH' kutusunu işaretle), sonra bu komutu tekrar çalıştır."
+        Fail "Python otomatik kurulamadi."
+        Say  "https://www.python.org/downloads/ adresinden Python kur ('Add python.exe to PATH' kutusunu isaretle),"
+        Say  "sonra bu komutu tekrar calistir."
         return
     }
 }
-Ok ("Python: " + (& $Py --version))
+Ok ("Python: " + (& $Py --version 2>&1) + "  (" + $Py + ")")
 
-# ── 2. indir ──
-Say "KageBot indiriliyor ($Branch)…"
+# ---- 2. indir ----------------------------------------------------------------
+Say "KageBot indiriliyor ($Branch)..."
 $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("kagebot-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $Tmp | Out-Null
 try {
     $Zip = Join-Path $Tmp "kagebot.zip"
-    Invoke-WebRequest -UseBasicParsing $ZipUrl -OutFile $Zip
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $ZipUrl -OutFile $Zip
+    } catch {
+        Fail "Indirme basarisiz: $($_.Exception.Message)"
+        Say  "Internet baglantini kontrol et ve tekrar dene."
+        return
+    }
     Expand-Archive -Path $Zip -DestinationPath (Join-Path $Tmp "x") -Force
     $Src = Get-ChildItem (Join-Path $Tmp "x") -Directory | Select-Object -First 1
-    if (-not (Test-Path (Join-Path $Src.FullName "kagebot\__main__.py"))) { throw "İndirilen paket beklenen yapıda değil." }
+    if (-not $Src -or -not (Test-Path (Join-Path $Src.FullName "kagebot\__main__.py"))) {
+        Fail "Indirilen paket beklenen yapida degil."
+        return
+    }
     New-Item -ItemType Directory -Force -Path $Dest | Out-Null
-    if (Test-Path $App) { Remove-Item -Recurse -Force $App }
+    if (Test-Path $App) {
+        try { Remove-Item -Recurse -Force $App }
+        catch { Fail "Eski surum silinemedi. Calisan bir KageBot penceresi varsa kapatip tekrar dene."; return }
+    }
     Move-Item $Src.FullName $App
 } finally {
     Remove-Item -Recurse -Force $Tmp -ErrorAction SilentlyContinue
 }
-$Ver = & $Py -c "import sys; sys.path.insert(0, r'$App'); import kagebot; print(kagebot.__version__)"
-Ok "KageBot v$Ver kuruldu → $App"
 
-# ── 3. başlatıcı + kısayollar ──
+# kurulan paketin calistigini dogrula
+# (PS 5.1'de stderr + ErrorActionPreference=Stop istisna firlatir; bu yuzden try/catch)
+$Ver = $null
+try {
+    $Ver = (& $Py -c "import sys; sys.path.insert(0, sys.argv[1]); import kagebot; print(kagebot.__version__)" $App 2>$null | Out-String).Trim()
+} catch { }
+if (-not $Ver -or $LASTEXITCODE -ne 0) { Fail "KageBot paketi yuklenemedi. Python surumu: $(& $Py --version)"; return }
+Ok "KageBot v$Ver kuruldu -> $App"
+
+# ---- 3. baslatici + kisayollar -------------------------------------------------
+# .cmd dosyasi ASCII kalir: yollar %LOCALAPPDATA% gibi degiskenlerle yazilir
 $Launcher = Join-Path $Dest "KageBot.cmd"
-@"
-@echo off
-chcp 65001 >nul
-title KageBot
-cd /d "$App"
-"$Py" -m kagebot %*
-if errorlevel 1 pause
-"@ | Set-Content -Path $Launcher -Encoding ASCII
+$PyEnv  = To-EnvPath $Py
+$AppEnv = To-EnvPath $App
+$cmd = @(
+    "@echo off",
+    "title KageBot (kapatirsan KageBot durur)",
+    "chcp 65001 >nul",
+    "cd /d `"$AppEnv`"",
+    "`"$PyEnv`" -m kagebot %*",
+    "if errorlevel 1 pause"
+) -join "`r`n"
+[IO.File]::WriteAllText($Launcher, $cmd + "`r`n", (New-Object Text.ASCIIEncoding))
 
-$Shell = New-Object -ComObject WScript.Shell
-$Icon  = (Get-Command $Py).Source
-foreach ($dir in @([Environment]::GetFolderPath("Desktop"), (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"))) {
-    $lnk = $Shell.CreateShortcut((Join-Path $dir "KageBot.lnk"))
-    $lnk.TargetPath = $Launcher
-    $lnk.WorkingDirectory = $App
-    $lnk.IconLocation = "$Icon,0"
-    $lnk.WindowStyle = 7          # küçültülmüş başlar; arayüz tarayıcıda açılır
-    $lnk.Description = "KageBot · yerel siber güvenlik haber terminali"
-    $lnk.Save()
+try {
+    $Shell = New-Object -ComObject WScript.Shell
+    $targets = @([Environment]::GetFolderPath("Desktop"), (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs"))
+    foreach ($dir in $targets) {
+        if (-not $dir -or -not (Test-Path $dir)) { continue }
+        $lnk = $Shell.CreateShortcut((Join-Path $dir "KageBot.lnk"))
+        $lnk.TargetPath = $Launcher
+        $lnk.WorkingDirectory = $App
+        $lnk.IconLocation = "$Py,0"
+        $lnk.WindowStyle = 7          # kucultulmus baslar; arayuz tarayicida acilir
+        $lnk.Description = "KageBot - yerel siber guvenlik haber terminali"
+        $lnk.Save()
+    }
+    Ok "Masaustu ve Baslat menusu kisayolu eklendi (KageBot)"
+} catch {
+    Say "Kisayol olusturulamadi ($($_.Exception.Message)). Baslatmak icin: $Launcher"
 }
-Ok "Masaüstü ve Başlat menüsü kısayolu eklendi (KageBot)"
 
 Write-Host ""
-Write-Host "  Hazır. Masaüstündeki KageBot kısayoluna çift tıkla." -ForegroundColor Green
-Write-Host "  Arayüz: http://127.0.0.1:1337"
+Write-Host "  Hazir. Masaustundeki KageBot kisayoluna cift tikla." -ForegroundColor Green
+Write-Host "  Arayuz: http://127.0.0.1:1337"
 Write-Host ""
 if ($env:KAGEBOT_NO_START -ne "1") {
-    $ans = Read-Host "Şimdi başlatılsın mı? [E/h]"
+    $ans = Read-Host "Simdi baslatilsin mi? [E/h]"
     if ($ans -notmatch '^(h|H|n|N)') { Start-Process -FilePath $Launcher -WindowStyle Minimized }
 }

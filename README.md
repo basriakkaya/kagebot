@@ -56,6 +56,8 @@ kagebot
 
 **Code → Download ZIP** ile indir, klasörü aç; macOS'ta `KageBot.command`, Windows'ta `KageBot.bat` dosyasına çift tıkla. (Python 3.9+ gerekir.)
 
+> macOS internetten indirilen dosyaları ilk açılışta engelleyebilir: `KageBot.command` dosyasına **sağ tık → Aç → Aç** de (yalnızca ilk seferde). Tek satırlık kurulum komutunda bu adım gerekmez.
+
 ### Geliştiriciler
 
 ```bash
