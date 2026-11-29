@@ -30,18 +30,25 @@ def parse_args(argv=None) -> argparse.Namespace:
             "  kagebot kapat      arka plandaki KageBot'u kapat        (stop)\n"
             "  kagebot durum      açık mı kapalı mı                    (status)\n"
             "  kagebot yeniden    kapatıp yeniden aç                   (restart)\n"
-            "  kagebot log        son kayıtları göster                 (logs)"
+            "  kagebot log        son kayıtları göster                 (logs)\n"
+            "  kagebot help       ayrıntılı yardım                     (yardim)\n"
+            "\nkısa hali: kage ac | kage kapat | kage help"
         ))
     from .control import COMMANDS
-    p.add_argument("komut", nargs="?", choices=sorted(COMMANDS), metavar="komut",
-                   help="ac | kapat | durum | yeniden | log  (boş bırakırsan ön planda çalışır)")
+    p.add_argument("komut", nargs="?", metavar="komut",
+                   help="ac | kapat | durum | yeniden | log | help  (boş bırakırsan ön planda çalışır)")
     p.add_argument("--host", help="dinlenecek adres (varsayılan 127.0.0.1)")
     p.add_argument("--port", type=int, help="port (varsayılan 1337)")
     p.add_argument("--home", help="veri klasörü (varsayılan: işletim sisteminin uygulama veri klasörü)")
     p.add_argument("--no-browser", action="store_true", help="tarayıcıyı otomatik açma")
     p.add_argument("--check", action="store_true", help="kurulumu doğrula (geçici klasörde açılış testi) ve çık")
     p.add_argument("--version", action="version", version=f"KageBot {__version__}")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.komut:
+        args.komut = args.komut.lower()
+        if args.komut not in COMMANDS:
+            p.exit(2, f"bilinmeyen komut: '{args.komut}'. Komutları görmek için:  kagebot help\n")
+    return args
 
 
 def self_check() -> int:

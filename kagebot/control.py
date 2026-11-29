@@ -31,7 +31,56 @@ COMMANDS = {
     "durum": "durum", "status": "durum",
     "yeniden": "yeniden", "restart": "yeniden",
     "log": "log", "logs": "log",
+    "help": "yardim", "yardim": "yardim", "yardım": "yardim", "komutlar": "yardim",
 }
+
+HELP = """\
+{R}KageBot{X} {D}— yerel siber güvenlik haber terminali{X}
+
+{B}KULLANIM{X}
+  kagebot <komut>        {D}(kısa hali: kage <komut>){X}
+
+{B}AÇ / KAPAT{X}
+  {R}kagebot ac{X}          Arka planda açar, tarayıcıyı getirir.
+                      Terminali kapatsan da çalışmaya devam eder.
+                      Zaten açıksa yeni kopya açmaz, sadece tarayıcıyı açar.
+  {R}kagebot kapat{X}       Çalışan KageBot'u kapatır (kısayolla açılanı da).
+  {R}kagebot durum{X}       Açık mı kapalı mı, adresi ve ne zamandır açık olduğu.
+  {R}kagebot yeniden{X}     Kapatıp yeniden açar (güncellemeden sonra kullan).
+  {R}kagebot log{X}         Arka plan kayıtlarının son 40 satırı.
+  {R}kagebot{X}             Ön planda çalıştırır; pencereyi kapatınca durur.
+  {R}kagebot help{X}        Bu yardım.
+
+  İngilizce karşılıkları: start, stop, status, restart, logs
+
+{B}SEÇENEKLER{X} {D}(her komutla birlikte kullanılabilir){X}
+  --port 1338         Başka port kullan (1337 doluysa)
+  --no-browser        Tarayıcıyı otomatik açma
+  --home KLASOR       Verileri başka klasörde tut
+  --check             Kurulumu doğrula ve çık
+  --version           Sürümü göster
+
+{B}ÖRNEKLER{X}
+  kage ac                   {D}# sabah aç, tarayıcıda haberleri gör{X}
+  kage durum                {D}# açık mı?{X}
+  kage ac --port 1338       {D}# farklı portta aç{X}
+  kage kapat                {D}# işin bitince kapat{X}
+
+{B}ÇIKIŞ KODLARI{X} {D}(betiklerde kullanmak için){X}
+  0 başarılı · 1 hata · 3 KageBot kapalı (durum komutunda)
+
+{B}DAHA FAZLA{X}
+  Arayüz:   http://127.0.0.1:1337   (07 Kurulum sekmesi)
+  Rehber:   https://github.com/basriakkaya/kagebot/blob/main/docs/KULLANIM.md
+"""
+
+
+def cmd_help() -> int:
+    color = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None
+    codes = {"R": "\033[91m", "B": "\033[1m", "D": "\033[2m", "X": "\033[0m"} if color else \
+        {"R": "", "B": "", "D": "", "X": ""}
+    print(HELP.format(**codes))
+    return 0
 
 
 # ── çalışma kaydı ───────────────────────────────────────────────────────────
@@ -255,8 +304,10 @@ def cmd_log(paths: Paths) -> int:
 
 
 def dispatch(command: str, home: str | None, host: str | None, port: int | None, browser: bool) -> int:
-    paths = Paths.at(Path(home) if home else None)
     c = COMMANDS[command]
+    if c == "yardim":
+        return cmd_help()
+    paths = Paths.at(Path(home) if home else None)
     if c == "durum":
         return cmd_status(paths)
     if c == "kapat":
@@ -280,6 +331,9 @@ def ensure_windows_cli() -> str | None:
         base = Path(os.environ.get("LOCALAPPDATA", "")) / "KageBot"
         if not (base / "KageBot.cmd").is_file() or PKG_DIR.parent.resolve() != (base / "app").resolve():
             return None
+        alias = base / "kage.cmd"  # kısa komut: kage ac / kage kapat / kage help
+        if not alias.is_file():
+            alias.write_bytes(b'@call "%~dp0KageBot.cmd" %*\r\n')
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment", 0,
                             winreg.KEY_READ | winreg.KEY_WRITE) as key:
             try:

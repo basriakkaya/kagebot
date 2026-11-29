@@ -76,7 +76,8 @@ cat > "$BIN_DIR/kagebot" <<EOF
 cd "$DEST/app" && exec "$PY" -m kagebot "\$@"
 EOF
 chmod +x "$BIN_DIR/kagebot"
-ok "Komut eklendi → $BIN_DIR/kagebot"
+ln -sf "$BIN_DIR/kagebot" "$BIN_DIR/kage"   # kısa hali: kage ac / kage kapat / kage help
+ok "Komut eklendi → kagebot (kısa hali: kage). Yardım: kagebot help"
 
 case ":$PATH:" in
   *":$BIN_DIR:"*) ;;

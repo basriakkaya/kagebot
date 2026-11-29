@@ -76,9 +76,23 @@ class ControlTests(unittest.TestCase):
         self.assertEqual(control.running(self.paths), (None, None))
         self.assertFalse(control.run_path(self.paths).exists())
 
+    def test_help_lists_all_commands(self):
+        rc, out = quiet(control.dispatch, "help", self.home, None, None, False)
+        self.assertEqual(rc, 0)
+        for word in ("kagebot ac", "kagebot kapat", "kagebot durum", "kagebot yeniden", "kagebot log", "kage "):
+            self.assertIn(word, out)
+        self.assertNotIn("\033[", out)  # terminal değilse renk kodu yok
+
+    def test_unknown_command_is_friendly(self):
+        import subprocess
+        r = subprocess.run([sys.executable, "-m", "kagebot", "foo"], cwd=str(ROOT), capture_output=True,
+                           text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("kagebot help", r.stdout + r.stderr)
+
     def test_command_aliases(self):
         for word, want in (("aç", "ac"), ("start", "ac"), ("stop", "kapat"), ("status", "durum"),
-                           ("restart", "yeniden")):
+                           ("restart", "yeniden"), ("help", "yardim"), ("yardım", "yardim")):
             self.assertEqual(control.COMMANDS[word], want)
 
 

@@ -11,6 +11,11 @@ Dünya ve Türkiye siber güvenlik haberlerini toplar, aynı olayı anlatan habe
 
 Tamamen **senin bilgisayarında** çalışır · hesap, API anahtarı, bulut yok · yalnızca Python
 
+[![Yıldız](https://img.shields.io/github/stars/basriakkaya/kagebot?style=flat-square&color=e63946&label=y%C4%B1ld%C4%B1z)](https://github.com/basriakkaya/kagebot/stargazers)
+[![Fork](https://img.shields.io/github/forks/basriakkaya/kagebot?style=flat-square&color=e63946)](https://github.com/basriakkaya/kagebot/forks)
+[![Takipçi](https://img.shields.io/github/watchers/basriakkaya/kagebot?style=flat-square&color=e63946&label=takip%C3%A7i)](https://github.com/basriakkaya/kagebot/watchers)
+[![Testler](https://img.shields.io/github/actions/workflow/status/basriakkaya/kagebot/ci.yml?style=flat-square&label=testler)](https://github.com/basriakkaya/kagebot/actions)
+
 <img src="docs/img/karanlik.jpg" alt="KageBot · Karanlık görünüm">
 
 </div>
@@ -63,9 +68,12 @@ Kurulum `kagebot` komutunu ekler (macOS/Linux: `~/.local/bin`, Windows: kullanı
 | `kagebot durum` | Açık mı kapalı mı, hangi adreste, ne zamandır |
 | `kagebot yeniden` | Kapatıp yeniden açar |
 | `kagebot log` | Son kayıtları gösterir |
+| `kagebot help` | Bütün komutları ve seçenekleri gösterir |
 | `kagebot` | Ön planda çalışır; pencereyi kapatınca durur |
 
-İngilizce karşılıkları da çalışır: `start`, `stop`, `status`, `restart`, `logs`.
+Kısa hali: `kage ac`, `kage kapat`, `kage help`… İngilizce karşılıkları da çalışır: `start`, `stop`, `status`, `restart`, `logs`.
+
+📖 **Ayrıntılı kullanım rehberi:** [docs/KULLANIM.md](docs/KULLANIM.md) — günlük akış, sekmeler, post düzenleyici, puanlama, kaynaklar, sorun giderme.
 
 ### Kurulumsuz (zip)
 
@@ -140,7 +148,7 @@ kagebot/
 ```
 
 - Sıfır harici bağımlılık (Python standart kütüphanesi + düz JavaScript)
-- 45 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
+- 47 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
 
 ## Sorun giderme
 
