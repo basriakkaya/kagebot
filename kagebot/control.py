@@ -287,6 +287,7 @@ def cmd_start(paths: Paths, home: str | None = None, host: str | None = None, po
         print(".", end="", flush=True)
     print(" zaman aşımı.")
     print(f"Ayrıntı: {log_path}")
+    _tail(log_path, 12)
     return 1
 
 

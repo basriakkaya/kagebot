@@ -39,7 +39,13 @@ class ControlTests(unittest.TestCase):
 
     def tearDown(self):
         quiet(control.cmd_stop, self.paths, quiet=True)
-        self.tmp.cleanup()
+        import shutil
+        import time
+        for _ in range(20):  # Windows dosyayı süreç bittikten kısa süre sonra bırakır
+            shutil.rmtree(self.home, ignore_errors=True)
+            if not os.path.exists(self.home):
+                break
+            time.sleep(0.25)
 
     def test_status_when_closed(self):
         rc, out = quiet(control.cmd_status, self.paths)
