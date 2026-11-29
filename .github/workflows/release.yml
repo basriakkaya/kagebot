@@ -42,7 +42,7 @@ jobs:
       - name: Paket ve özet
         run: |
           mkdir -p dist
-          git archive --format=zip --prefix="kagebot-$VER/" -o dist/kagebot.zip "$GITHUB_REF_NAME"
+          git archive --format=zip --prefix="kagebot-$VER/" -o dist/kagebot.zip HEAD
           cp scripts/install.sh scripts/install.ps1 dist/
           cd dist && sha256sum kagebot.zip install.sh install.ps1 > SHA256SUMS && cat SHA256SUMS
 
