@@ -26,6 +26,7 @@ from .services.notify import NotifyService
 from .services.posts import PostService
 from .services.ranking import RankingService
 from .services.state import AppState
+from .services.updates import UpdateService
 from .services.sync import SyncService
 from .storage import ItemRepository
 from .storage.secret_store import SecretStore
@@ -50,6 +51,7 @@ class App:
                                     self.images, self.state)
         self.cve = CveService(self.paths.db, self.paths.watchlist, self.http, self.state, self.secrets)
         self.cve.notify, self.notify.cve = self.notify, self.cve
+        self.updates = UpdateService(self.http, self.paths.home / "update.json", self.settings)
         self.sync.after_refresh.append(self._after_sync)
         self.router = build_router(self)
         self._server = None
@@ -95,6 +97,8 @@ class App:
             self.sync.start_scheduler()
             self.cve.start_scheduler()
             self.notify.start_bot()
+            self.updates.start(lambda st: self.state.push_event(
+                f"Yeni sürüm var: v{st['latest']} · terminalde 'kage guncelle'", "info"))
         shown = "127.0.0.1" if host in ("0.0.0.0", "") else host
         url = f"http://{shown}:{port}"
         log(f"veri klasörü   ->  {self.paths.home}")

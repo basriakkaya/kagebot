@@ -109,17 +109,17 @@ class ApiTests(unittest.TestCase):
     def test_every_get_endpoint_answers_without_server_error(self):
         """Her GET ucu çağrılabilir olmalı (ör. fonksiyon içi yanlış import 500 verir)."""
         for path in ("/api/news?region=world", "/api/queue?status=queued", "/api/status", "/api/sources", "/api/settings",
-                     "/api/info", "/api/ai-prompt", "/api/integrations", "/api/cve"):
+                     "/api/info", "/api/ai-prompt", "/api/integrations", "/api/cve", "/api/update"):
             code, _ = self.call(path)
             self.assertLess(code, 500, path)
 
     def test_all_endpoints_registered(self):
         want = {("GET", p) for p in ("/api/news", "/api/queue", "/api/status", "/api/sources", "/api/settings", "/api/info",
-                                     "/api/ai-prompt", "/api/image", "/api/integrations", "/api/cve")}
+                                     "/api/ai-prompt", "/api/image", "/api/integrations", "/api/cve", "/api/update")}
         want |= {("POST", p) for p in ("/api/shutdown", "/api/refresh", "/api/status-set", "/api/post", "/api/post-save",
                                       "/api/sources", "/api/sources-reset", "/api/settings", "/api/ollama-test",
                                       "/api/integrations", "/api/integrations-test", "/api/send", "/api/cve-config",
-                                      "/api/cve-scan", "/api/cve-seen", "/api/cve-send")}
+                                      "/api/cve-scan", "/api/cve-seen", "/api/cve-send", "/api/update-check")}
         self.assertEqual(set(self.app.router._routes), want)
 
     # ── istek güvenliği ──

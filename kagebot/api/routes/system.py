@@ -21,7 +21,13 @@ def register(r: Router, app) -> None:
     @r.get("/api/info")
     def info(req: Request):
         return {"version": __version__, "data_dir": str(app.paths.home), "platform": app.platform,
-                "secrets": {"backend": app.secrets.backend, "label": app.secrets.label, "encrypted": app.secrets.encrypted}}
+                "secrets": {"backend": app.secrets.backend, "label": app.secrets.label, "encrypted": app.secrets.encrypted},
+                "update": app.updates.status()}
+
+    @r.get("/api/update")
+    def update(req: Request):
+        """Güncelleme durumu (önbellekten; GitHub'a gitmez)."""
+        return app.updates.status()
 
     @r.get("/api/ai-prompt")
     def ai_prompt(req: Request):
@@ -41,6 +47,11 @@ def register(r: Router, app) -> None:
         s = app.settings.update(req.body)
         app.sync.wake()
         return s
+
+    @r.post("/api/update-check")
+    def update_check(req: Request):
+        """'Şimdi denetle' düğmesi: GitHub'daki son sürüme hemen bak."""
+        return app.updates.check()
 
     @r.post("/api/ollama-test")
     def ollama_test(req: Request):

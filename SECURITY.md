@@ -25,6 +25,7 @@ nasıl koruduğunu, bilinen sınırları ve bir açığı nasıl bildireceğini 
 - **Hata mesajları:** beklenmeyen hatalarda istemciye iç ayrıntı (yığın, yol) gönderilmez.
 - **Bağımlılık yok:** yalnızca Python standart kütüphanesi ve düz JavaScript; tedarik zinciri saldırı yüzeyi minimum.
 - **Kapatma:** `kagebot kapat` isteği, yalnızca veri klasöründeki rastgele anahtarı bilen tarafından yapılabilir (sabit zamanlı karşılaştırma).
+- **Güncelleme denetimi:** günde bir kez yalnızca `api.github.com`'a kimlik bilgisi içermeyen bir GET gider. Yanıttan sadece `x.y.z` biçimindeki sürüm etiketi ve bu deponun sürüm sayfası alınır; başka her şey yok sayılır. `kage guncelle` aynı doğrulamalı kurulum betiğini çalıştırır, kendi başına hiçbir şey indirip çalıştırmaz. Kapatmak için: Ayarlar → Güncellemeler ya da `KAGEBOT_NO_UPDATE_CHECK=1`.
 - **Testler:** `tests/test_security.py` ve `tests/test_api.py` (CSRF, DNS rebinding, başlıklar, SSRF yönlendirme, XML, izinler) her değişiklikte macOS / Windows / Linux CI'da çalışır.
 
 ## Kalan risk ve senin yapabileceklerin
@@ -66,6 +67,7 @@ re-validated, image magic-byte check), XML entity rejection, `http(s)`-only link
 `KAGEBOT_ALLOW_REMOTE=1`, secrets in the OS vault (Windows DPAPI, macOS Keychain, Linux Secret Service; `0600` file
 fallback), DNS-pinned connections for article/image fetches (no rebinding/TOCTOU), installers that install only
 published releases and verify SHA-256 (+ Sigstore build provenance with `gh`), post-release install tests on all three
-OSes, masked secrets in the API, parameterised SQL, no third-party dependencies. Residual: bootstrap trust in GitHub TLS
+OSes, a daily update check against api.github.com that accepts only a `x.y.z` tag and this repo's release URL (opt-out:
+`KAGEBOT_NO_UPDATE_CHECK=1`; `kage guncelle` re-runs the verified installer), masked secrets in the API, parameterised SQL, no third-party dependencies. Residual: bootstrap trust in GitHub TLS
 for the one-liner (verify `install.sh` manually if you prefer) and the maintainer's GitHub account (2FA).
 Report vulnerabilities privately via GitHub Security Advisories.

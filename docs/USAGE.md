@@ -29,6 +29,7 @@ Open a **new** terminal afterwards. Prefer an AI assistant? Paste the block from
 | `kagebot durum` | `status` | Running or not, address, uptime. |
 | `kagebot yeniden` | `restart` | Restart (use after updating). |
 | `kagebot log` | `logs` | Last 40 log lines. |
+| `kagebot guncelle` | `update` | Download, verify (SHA-256) and install the latest release; restarts if running. Data is kept. |
 | `kagebot help` | `yardim` | All commands and options. |
 | `kagebot` | — | Runs in the foreground until the window is closed. |
 
@@ -102,9 +103,9 @@ Sources: NVD 2.0, CISA KEV, FIRST EPSS (all public, no account). A free NVD API 
 | App | `~/.kagebot/app` | `%LOCALAPPDATA%\KageBot\app` |
 | Data | `~/Library/Application Support/KageBot` (Linux `~/.local/share/kagebot`) | `%APPDATA%\KageBot` |
 
-KageBot only talks to the news sources, Bing News RSS (image matching), NVD/CISA/FIRST (CVEs) and the
+KageBot only talks to the news sources, Bing News RSS (image matching), NVD/CISA/FIRST (CVEs), api.github.com (daily update check, can be disabled in Settings) and the
 Telegram/Discord targets you enable. Tokens and webhooks are masked in the UI and never sent elsewhere. The UI
-listens on `127.0.0.1` only. **Update:** re-run the installer, then `kage yeniden`. **Uninstall:** `kage kapat`,
+listens on `127.0.0.1` only. **Update:** `kage guncelle`; a yellow bar in the UI tells you when a new version is out. **Uninstall:** `kage kapat`,
 then delete the app folder, the `kagebot`/`kage` commands and shortcuts (and the data folder if you want).
 
 ## 11. Troubleshooting

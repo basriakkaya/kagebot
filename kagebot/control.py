@@ -31,6 +31,7 @@ COMMANDS = {
     "durum": "durum", "status": "durum",
     "yeniden": "yeniden", "restart": "yeniden",
     "log": "log", "logs": "log",
+    "guncelle": "guncelle", "güncelle": "guncelle", "update": "guncelle", "upgrade": "guncelle",
     "help": "yardim", "yardim": "yardim", "yardım": "yardim", "komutlar": "yardim",
 }
 
@@ -48,10 +49,12 @@ HELP = """\
   {R}kagebot durum{X}       Açık mı kapalı mı, adresi ve ne zamandır açık olduğu.
   {R}kagebot yeniden{X}     Kapatıp yeniden açar (güncellemeden sonra kullan).
   {R}kagebot log{X}         Arka plan kayıtlarının son 40 satırı.
+  {R}kagebot guncelle{X}    Son sürümü indirir (SHA-256 doğrulamalı), kurar ve açıksa
+                      yeniden açar. Verilerin ve ayarların korunur.
   {R}kagebot{X}             Ön planda çalıştırır; pencereyi kapatınca durur.
   {R}kagebot help{X}        Bu yardım.
 
-  İngilizce karşılıkları: start, stop, status, restart, logs
+  İngilizce karşılıkları: start, stop, status, restart, logs, update
 
 {B}SEÇENEKLER{X} {D}(her komutla birlikte kullanılabilir){X}
   --port 1338         Başka port kullan (1337 doluysa)
@@ -317,10 +320,69 @@ def dispatch(command: str, home: str | None, host: str | None, port: int | None,
         return cmd_stop(paths)
     if c == "log":
         return cmd_log(paths)
+    if c == "guncelle":
+        return cmd_update(paths, home)
     if c == "yeniden":
         if cmd_stop(paths, quiet=True):
             return 1
     return cmd_start(paths, home, host, port, browser)
+
+
+# ── güncelleme ──────────────────────────────────────────────────────────────
+RELEASE_DL = "https://github.com/basriakkaya/kagebot/releases/latest/download"
+
+
+def install_layout() -> str | None:
+    """Kurulum betiğiyle mi kuruldu? 'win' | 'posix' | None (git klonu / elle kurulum)."""
+    app = PKG_DIR.parent.resolve()
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA")
+        return "win" if base and app == (Path(base) / "KageBot" / "app").resolve() else None
+    dest = Path(os.environ.get("KAGEBOT_DIR") or Path.home() / ".kagebot")
+    return "posix" if app == (dest / "app").resolve() else None
+
+
+def cmd_update(paths: Paths, home: str | None = None) -> int:
+    """Kurulum betiğini yeniden çalıştırır: son sürümü indirir, SHA-256 (ve varsa Sigstore) ile doğrular,
+    uygulama klasörünü değiştirir. Veri klasörü (haberler, ayarlar, kasa) dokunulmadan kalır."""
+    layout = install_layout()
+    if not layout:
+        print("Bu kopya kurulum betiğiyle kurulmamış (git klonu ya da elle kurulum).")
+        print("Güncellemek için klasöründe:  git pull   (ya da kurulum komutunu yeniden çalıştır)")
+        return 1
+    rec, info = running(paths)
+    was_running = bool(rec and info)
+    if rec:
+        print("Çalışan KageBot kapatılıyor…")
+        if cmd_stop(paths, quiet=True):
+            return 1
+    restart = f' --home "{home}"' if home else ""
+    if layout == "win":
+        # Bu pencere uygulama klasöründen çalışıyor (Windows açık klasörü sildirmez): kurulum,
+        # bu komut bittikten sonra ayrı bir pencerede başlar.
+        launcher = Path(os.environ["LOCALAPPDATA"]) / "KageBot" / "kage.cmd"
+        script = (
+            "$env:KAGEBOT_NO_START='1'; Start-Sleep -Seconds 2; "
+            f"irm '{RELEASE_DL}/install.ps1' | iex; "
+            + (f"& '{launcher}' ac{restart}; " if was_running else "")
+            + "Write-Host ''; Write-Host 'Bu pencereyi kapatabilirsin.'; Start-Sleep -Seconds 8"
+        )
+        subprocess.Popen(
+            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script],
+            cwd=str(paths.home), creationflags=0x00000010)  # CREATE_NEW_CONSOLE
+        print("Güncelleme yeni bir pencerede başladı (indir → SHA-256 doğrula → kur"
+              + (" → yeniden aç" if was_running else "") + ").")
+        return 0
+    os.chdir(paths.home)
+    env = dict(os.environ, KAGEBOT_NO_START="1")
+    rc = subprocess.call(["bash", "-c", f"curl -fsSL --proto '=https' --tlsv1.2 '{RELEASE_DL}/install.sh' | bash"], env=env)
+    if rc != 0:
+        print("Güncelleme başarısız; mevcut sürüm yerinde duruyor.")
+        return 1
+    if was_running:
+        bin_ = Path.home() / ".local" / "bin" / "kagebot"
+        return subprocess.call([str(bin_), "ac", *(["--home", home] if home else [])])
+    return 0
 
 
 # ── Windows: 'kagebot' komutunu terminale tanıt ─────────────────────────────

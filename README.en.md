@@ -56,6 +56,7 @@ self-check, adds the `kagebot` command (short form: `kage`) and a desktop shortc
 | `kage durum` | `status` | Running? Address, uptime |
 | `kage yeniden` | `restart` | Restart (after updating) |
 | `kage log` | `logs` | Recent log lines |
+| `kage guncelle` | `update` | Update to the latest verified release |
 | `kage help` | `yardim` | All commands |
 
 The UI is at **http://127.0.0.1:1337**. Full guide: [docs/USAGE.md](docs/USAGE.md) · Turkish: [docs/KULLANIM.md](docs/KULLANIM.md)
@@ -68,7 +69,7 @@ python3 -m kagebot                              # http://127.0.0.1:1337
 python3 -m unittest discover -s tests -t .      # tests
 ```
 
-**Update:** re-run the installer, then `kage yeniden`. Your news, queue, CVEs, settings and integrations live in a
+**Update:** `kage guncelle` (alias `update`) downloads the latest release, verifies its SHA-256, installs it and restarts KageBot if it was running. When a new version is out, a yellow **UPDATE** bar appears at the top of the UI (checked once a day against GitHub; can be turned off in Settings). Your news, queue, CVEs, settings and integrations live in a
 separate data folder (`~/Library/Application Support/KageBot`, `~/.local/share/kagebot`, `%APPDATA%\KageBot`) and are kept.
 
 ---
@@ -107,7 +108,7 @@ separate data folder (`~/Library/Application Support/KageBot`, `~/.local/share/k
 
 ## Privacy and security
 
-KageBot connects only to the news sources, Bing News RSS (image matching), NVD / CISA / FIRST (CVE data) and the
+KageBot connects only to the news sources, Bing News RSS (image matching), NVD / CISA / FIRST (CVE data), api.github.com (once-a-day update check, can be disabled) and the
 Telegram / Discord targets you enable. Bot tokens and webhook URLs stay in your data folder, are masked in the UI and
 are never sent anywhere else. The web UI listens on `127.0.0.1` only, with CSRF and DNS-rebinding protection, a strict CSP and SSRF-safe image fetching — see [SECURITY.md](SECURITY.md). News images belong to their publishers.
 

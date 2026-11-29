@@ -77,6 +77,7 @@ Kurulum `kagebot` komutunu ekler (macOS/Linux: `~/.local/bin`, Windows: kullanı
 | `kagebot durum` | Açık mı kapalı mı, hangi adreste, ne zamandır |
 | `kagebot yeniden` | Kapatıp yeniden açar |
 | `kagebot log` | Son kayıtları gösterir |
+| `kagebot guncelle` | Son sürüme günceller (doğrulamalı), verileri korur |
 | `kagebot help` | Bütün komutları ve seçenekleri gösterir |
 | `kagebot` | Ön planda çalışır; pencereyi kapatınca durur |
 
@@ -107,12 +108,12 @@ Komut satırı seçenekleri: `kagebot --port 1338 --no-browser --home /baska/kla
 
 | | macOS / Linux | Windows |
 |---|---|---|
-| **Güncelle** | Kurulum komutunu tekrar çalıştır | Kurulum komutunu tekrar çalıştır |
+| **Güncelle** | `kage guncelle` | `kage guncelle` |
 | **Uygulama** | `~/.kagebot/app` | `%LOCALAPPDATA%\KageBot\app` |
 | **Verilerin** | `~/Library/Application Support/KageBot` (Linux: `~/.local/share/kagebot`) | `%APPDATA%\KageBot` |
 | **Kaldır** | `~/.kagebot`, `~/.local/bin/kagebot` ve masaüstü kısayolunu sil | `%LOCALAPPDATA%\KageBot` ve kısayolları sil |
 
-Haberler, post kuyruğu, CVE'ler, ayarlar ve entegrasyonlar uygulamadan ayrı tutulur; güncellemede silinmez. Güncelledikten sonra `kage yeniden`. Uygulamanın içindeki **09 Kurulum** sekmesi de aynı adımları, bulunduğun işletim sistemine göre gösterir.
+Haberler, post kuyruğu, CVE'ler, ayarlar ve entegrasyonlar uygulamadan ayrı tutulur; güncellemede silinmez. `kage guncelle` son sürümü indirir, SHA-256 ile doğrular, kurar ve KageBot açıksa yeniden açar. Yeni bir sürüm çıktığında arayüzün üstünde sarı bir **GÜNCELLEME** bandı belirir (günde bir kez GitHub'a bakılır; Ayarlar'dan kapatılabilir). Uygulamanın içindeki **09 Kurulum** sekmesi de aynı adımları, bulunduğun işletim sistemine göre gösterir.
 
 ---
 

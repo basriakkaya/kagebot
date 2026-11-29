@@ -13,12 +13,14 @@ export async function loadSettings() {
   $("#sOllama").checked = s.ollama_enabled;
   $("#sOUrl").value = s.ollama_url;
   $("#sOModel").value = s.ollama_model;
+  $("#sUpdate").checked = s.update_check !== false;
 }
 
 async function save() {
   S.settings = await api("/api/settings", {
     brand: $("#sBrand").value, refresh_minutes: +$("#sRefresh").value, keep_days: +$("#sKeep").value,
     ollama_enabled: $("#sOllama").checked, ollama_url: $("#sOUrl").value, ollama_model: $("#sOModel").value,
+    update_check: $("#sUpdate").checked,
   });
   toast("Ayarlar kaydedildi");
 }

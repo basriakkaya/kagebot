@@ -38,6 +38,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "ollama_enabled": False,
     "ollama_url": "http://127.0.0.1:11434",
     "ollama_model": "llama3.1",
+    "update_check": True,
 }
 
 
@@ -125,7 +126,7 @@ class JsonFile:
 class SettingsStore:
     INT_FIELDS = {"refresh_minutes": 5, "keep_days": 1, "port": 1}
     STR_FIELDS = ("brand", "ollama_url", "ollama_model", "host")
-    BOOL_FIELDS = ("ollama_enabled", "open_browser")
+    BOOL_FIELDS = ("ollama_enabled", "open_browser", "update_check")
 
     def __init__(self, path: Path):
         self.file = JsonFile(path)

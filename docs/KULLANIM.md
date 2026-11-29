@@ -61,6 +61,7 @@ kage help      →  bütün komutlar
 | `kagebot durum` | `status` | Açık mı kapalı mı, hangi adreste, kaç dakikadır açık. |
 | `kagebot yeniden` | `restart` | Kapatıp yeniden açar. Güncellemeden sonra kullan. |
 | `kagebot log` | `logs` | Arka plan kayıtlarının son 40 satırı. |
+| `kagebot guncelle` | `update` | Son sürümü indirir, SHA-256 ile doğrular, kurar; açıksa yeniden açar. Veriler korunur. |
 | `kagebot help` | `yardim` | Bütün komutlar ve seçenekler. |
 | `kagebot` | — | Ön planda çalışır; pencereyi kapatınca durur (masaüstü kısayolu bunu yapar). |
 
@@ -290,12 +291,13 @@ Veri klasöründe: `kagebot.db` (haberler, CVE'ler, gönderim kaydı), `settings
 (Windows DPAPI, macOS Anahtar Zinciri, Linux Secret Service). **07 Entegrasyonlar** sekmesinin üstündeki kilitli satır
 hangi kasanın kullanıldığını gösterir.
 
-**Gizlilik:** KageBot yalnızca haber kaynaklarına, Bing News RSS'e (görsel eşleştirme), NVD/CISA/FIRST'e (CVE)
-ve senin açtığın Telegram/Discord'a bağlanır. Token ve webhook arayüzde maskeli görünür, başka hiçbir yere gönderilmez.
+**Gizlilik:** KageBot yalnızca haber kaynaklarına, Bing News RSS'e (görsel eşleştirme), NVD/CISA/FIRST'e (CVE), günde bir kez
+api.github.com'a (güncelleme denetimi; Ayarlar'dan kapatılır) ve senin açtığın Telegram/Discord'a bağlanır. Token ve webhook arayüzde maskeli görünür, başka hiçbir yere gönderilmez.
 Arayüz yalnızca `127.0.0.1` üzerinden açılır.
 
-- **Güncelleme:** kurulum komutunu tekrar çalıştır → `kage yeniden`. Veriler korunur. Betik en son yayımlanmış sürümü
-  indirir ve SHA-256 ile doğrular; belirli bir sürüm için `KAGEBOT_VERSION=3.2.0`. Güvenlik ayrıntıları: [SECURITY.md](../SECURITY.md)
+- **Güncelleme:** `kage guncelle`. Veriler korunur. Yeni sürüm çıkınca arayüzün üstünde sarı **GÜNCELLEME** bandı
+  belirir; **09 Kurulum** sekmesinin altındaki **Güncellemeleri denetle** düğmesi hemen bakar. Komut kurulum betiğini
+  çalıştırır: en son yayımlanmış sürümü indirir ve SHA-256 ile doğrular (Windows'ta ayrı bir pencerede); belirli bir sürüm için `KAGEBOT_VERSION=3.2.0`. Güvenlik ayrıntıları: [SECURITY.md](../SECURITY.md)
 - **Kaldırma:** `kage kapat`; macOS/Linux'ta `~/.kagebot`, `~/.local/bin/kagebot`, `~/.local/bin/kage` ve masaüstü
   kısayolunu, Windows'ta `%LOCALAPPDATA%\KageBot` ve kısayolları sil. Verileri de silmek için veri klasörünü sil.
 

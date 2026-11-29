@@ -12,6 +12,7 @@ import {KageParticles} from "./fx/particles.js";
 import {initEditor} from "./post/editor.js";
 import {initHeader, loadQueueCount, loadTicker} from "./ui/header.js";
 import {initNavigation, registerLoaders} from "./ui/navigation.js";
+import {initUpdate} from "./ui/update.js";
 import {initCve, loadCve, loadCveCount} from "./views/cve.js";
 import {initHelp, loadHelp} from "./views/help.js";
 import {initIntegrations, loadIntegrations} from "./views/integrations.js";
@@ -44,6 +45,7 @@ initSettings();
 initHelp();
 initEditor();
 initHeader();
+initUpdate();
 initSpotlight();
 
 api("/api/settings").then(s => { S.settings = s; }).catch(() => {});

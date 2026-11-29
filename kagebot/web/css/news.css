@@ -88,3 +88,12 @@
 .vault-note{margin:0 0 14px;padding:10px 14px;border:1px solid var(--line2);font:500 12px var(--mono);color:var(--dim)}
 .vault-note.ok{border-color:#1f4d33;color:#7ee2a8}
 .vault-note.warn{border-color:#5a3d00;color:#ffcf66}
+
+/* ───────── güncelleme bandı ───────── */
+.update-bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:12px;padding:9px 14px;border:1px solid #5a3d00;
+  background:#0d0900;font:500 12.5px var(--mono);color:#ffcf66}
+.update-bar[hidden]{display:none}
+.update-bar b{letter-spacing:2px;font-size:11px;color:#000;background:#ffcf66;padding:2px 7px}
+.update-bar code{color:#fff;background:#000;border:1px solid var(--line2);padding:2px 8px}
+.update-bar a{color:#ffcf66}
+.update-bar .ghost{margin-left:auto}
