@@ -5,7 +5,7 @@ import {$, $$} from "../core/dom.js";
 import {NEWS_TABS, S, TABS} from "../core/store.js";
 import {closePost, isPostOpen} from "../post/editor.js";
 
-const VIEWS = {news: "#newsView", sources: "#sourcesView", settings: "#settingsView", help: "#helpView"};
+const VIEWS = {news: "#newsView", cve: "#cveView", sources: "#sourcesView", integrations: "#integrationsView", settings: "#settingsView", help: "#helpView"};
 let loaders = {};
 
 /** loaders: {news, sources, settings, help} → her biri ilgili görünümü yükleyen fonksiyon */
@@ -31,7 +31,7 @@ export function initNavigation() {
     if (e.key === "Escape") { closePost(); document.activeElement?.blur(); return; }
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
     if (typing || isPostOpen() || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (/^[1-7]$/.test(e.key)) setTab(TABS[+e.key - 1]);
+    if (/^[1-9]$/.test(e.key)) setTab(TABS[+e.key - 1]);
     else if (e.key === "/") { e.preventDefault(); if ($("#newsView").hidden) setTab("world"); $("#q").focus(); }
     else if (e.key === "R" && e.shiftKey) $("#syncBtn").click();      // Shift+R: yanlışlıkla tetiklenmesin
   });

@@ -4,6 +4,7 @@ import {emit} from "../core/bus.js";
 import {$, $$, esc} from "../core/dom.js";
 import {S, prefs} from "../core/store.js";
 import {toast} from "../ui/toast.js";
+import {sendButtons} from "../views/integrations.js";
 import {CARD_THEMES, FORMATS, THEME_BY_SEVERITY, cardFileName, drawCard, drawGuides, splitHeadline} from "./card.js";
 
 export const TOPIC_NAMES = {
@@ -131,6 +132,7 @@ export async function openPost(item, opts = {}) {
   $("#aiBadge").innerHTML = E.post.ai ? '<span class="tag draft">AI taslağı</span>' : "";
   $("#aiBtn").hidden = !S.settings.ollama_enabled;
   $("#mLinks").innerHTML = "Kaynaklar: " + item.links.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">${esc(l.s)}</a>`).join("");
+  sendButtons();
   $("#modal").classList.add("on");
   document.body.style.overflow = "hidden";
   if (switching) { E.bg = "auto"; E.upload = null; $("#bgSel").value = "auto"; }
@@ -227,6 +229,17 @@ export function initEditor() {
     await api("/api/post-save", {id: E.cur.id, post: current()});
     toast("Taslak kaydedildi");
     emit("data:changed");
+  });
+  for (const id of ["#sendTg", "#sendDc"]) $(id).addEventListener("click", async e => {
+    const b = e.currentTarget, target = b.dataset.t;
+    b.disabled = true; const old = b.textContent; b.textContent = "Gönderiliyor…";
+    try {
+      const r = await api("/api/send", {id: E.cur.id, targets: [target], force: true,
+        card_png: $("#cardCanvas").toDataURL("image/png")});
+      const v = r.result[target];
+      toast(v === "ok" ? `Kart ${target === "telegram" ? "Telegram'a" : "Discord'a"} gönderildi` : v, v !== "ok");
+    } catch (err) { toast(err.message, true); }
+    finally { b.disabled = false; b.textContent = old; }
   });
   $("#markPosted").addEventListener("click", async () => {
     await api("/api/post-save", {id: E.cur.id, post: current()});

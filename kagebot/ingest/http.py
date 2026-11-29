@@ -62,6 +62,26 @@ class HttpClient:
                 time.sleep(self.backoff)
         raise last
 
+    def send(self, url: str, data: bytes | None = None, headers: dict | None = None,
+             timeout: float = 30, method: str | None = None) -> tuple[int, bytes]:
+        """Genel istek (Telegram, Discord, NVD): HTTP hata kodunda istisna atmaz, (durum, gövde) döner."""
+        req = urllib.request.Request(url, data=data, method=method,
+                                     headers={"User-Agent": USER_AGENT, **(headers or {})})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout, context=self.ctx) as r:
+                return r.status, r.read(MAX_API_BYTES)
+        except urllib.error.HTTPError as e:
+            return e.code, e.read(MAX_API_BYTES) if e.fp else b""
+
+    def send_json(self, url: str, payload: dict, timeout: float = 30) -> tuple[int, bytes]:
+        return self.send(url, json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                         {"Content-Type": "application/json"}, timeout)
+
+    def send_multipart(self, url: str, fields: dict, files: dict, timeout: float = 60) -> tuple[int, bytes]:
+        """files: {alan: (dosya_adı, bayt, içerik_türü)}"""
+        body, ctype = multipart(fields, files)
+        return self.send(url, body, {"Content-Type": ctype}, timeout)
+
     def post_json(self, url: str, payload: dict, timeout: float = 180) -> dict:
         req = urllib.request.Request(url, data=json.dumps(payload).encode(),
                                      headers={"Content-Type": "application/json"})
@@ -71,6 +91,23 @@ class HttpClient:
     def get_json(self, url: str, timeout: float = 5) -> dict:
         with urllib.request.urlopen(url, timeout=timeout) as r:
             return json.loads(r.read())
+
+
+MAX_API_BYTES = 64 * 1024 * 1024
+
+
+def multipart(fields: dict, files: dict) -> tuple[bytes, str]:
+    import uuid
+    boundary = "kagebot" + uuid.uuid4().hex
+    out = []
+    for k, v in fields.items():
+        out += [f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n".encode(),
+                str(v).encode("utf-8"), b"\r\n"]
+    for k, (name, data, ctype) in files.items():
+        out += [f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"; filename=\"{name}\"\r\n"
+                f"Content-Type: {ctype}\r\n\r\n".encode(), data, b"\r\n"]
+    out.append(f"--{boundary}--\r\n".encode())
+    return b"".join(out), f"multipart/form-data; boundary={boundary}"
 
 
 def is_public_http_url(url: str) -> bool:

@@ -16,10 +16,12 @@ from pathlib import Path
 from .api.routes import build_router
 from .api.server import create_server
 from . import control
-from .config import WEB_DIR, Paths, SettingsStore, SourceStore
+from .config import WEB_DIR, IntegrationStore, Paths, SettingsStore, SourceStore
 from .ingest.http import HttpClient
 from .log import log
+from .services.cve import CveService
 from .services.images import ImageService
+from .services.notify import NotifyService
 from .services.posts import PostService
 from .services.ranking import RankingService
 from .services.state import AppState
@@ -40,9 +42,21 @@ class App:
         self.posts = PostService(self.settings, self.http)
         self.images = ImageService(self.repo, self.http, self.paths.images)
         self.sync = SyncService(self.repo, self.sources, self.settings, self.ranking, self.state, self.http)
+        self.integrations = IntegrationStore(self.paths.integrations)
+        self.notify = NotifyService(self.integrations, self.repo, self.http, self.settings, self.ranking,
+                                    self.images, self.state)
+        self.cve = CveService(self.paths.db, self.paths.watchlist, self.http, self.state)
+        self.cve.notify, self.notify.cve = self.notify, self.cve
+        self.sync.after_refresh.append(self._after_sync)
         self.router = build_router(self)
         self._server = None
         self._run: dict | None = None
+
+    def _after_sync(self, started: float) -> None:
+        try:
+            self.notify.auto_after_sync(started)
+        except Exception as e:
+            log("otomatik bildirim hatası:", e)
 
     def shutdown_token_ok(self, token: str) -> bool:
         import hmac
@@ -70,6 +84,8 @@ class App:
             log(f"terminal komutu eklendi -> yeni bir terminalde 'kagebot durum' yazabilirsin")
         if scheduler:
             self.sync.start_scheduler()
+            self.cve.start_scheduler()
+            self.notify.start_bot()
         shown = "127.0.0.1" if host in ("0.0.0.0", "") else host
         url = f"http://{shown}:{port}"
         log(f"veri klasörü   ->  {self.paths.home}")

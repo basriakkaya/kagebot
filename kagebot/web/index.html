@@ -65,9 +65,11 @@
     <button data-tab="tr"><span class="n">02</span><span class="t">Türkiye</span></button>
     <button data-tab="queue"><span class="n">03</span><span class="t">Post kuyruğu</span><span class="c" id="qCount"></span></button>
     <button data-tab="posted"><span class="n">04</span><span class="t">Paylaşılanlar</span></button>
-    <button data-tab="sources"><span class="n">05</span><span class="t">Kaynaklar</span></button>
-    <button data-tab="settings"><span class="n">06</span><span class="t">Ayarlar</span></button>
-    <button data-tab="help"><span class="n">07</span><span class="t">Kurulum</span></button>
+    <button data-tab="cve"><span class="n">05</span><span class="t">CVE takip</span><span class="c" id="cveCount"></span></button>
+    <button data-tab="sources"><span class="n">06</span><span class="t">Kaynaklar</span></button>
+    <button data-tab="integrations"><span class="n">07</span><span class="t">Entegrasyonlar</span></button>
+    <button data-tab="settings"><span class="n">08</span><span class="t">Ayarlar</span></button>
+    <button data-tab="help"><span class="n">09</span><span class="t">Kurulum</span></button>
   </nav>
 
   <!-- ─────────── haber listeleri ─────────── -->
@@ -95,6 +97,116 @@
       <span class="count" id="resCount"></span>
     </div>
     <div id="list"></div>
+  </section>
+
+
+  <!-- ─────────── CVE takibi ─────────── -->
+  <section class="view" id="cveView" hidden>
+    <div class="cve-top">
+      <div class="box cve-watch">
+        <h2>İzlenen firmalar</h2>
+        <p class="hint">Yalnızca buraya eklediğin firma ve ürünlerin CVE'leri gelir. Kaynak: NVD (resmi CVE veritabanı),
+          CISA KEV (aktif istismar) ve FIRST EPSS (istismar olasılığı). İki saatte bir kendiliğinden taranır.</p>
+        <form class="watch-add" id="watchForm">
+          <input type="text" id="watchInput" placeholder="Firma ya da ürün: Fortinet, Cisco IOS XE, Microsoft Exchange…" maxlength="60" aria-label="İzlenecek firma ya da ürün">
+          <button class="btn primary" type="submit">Ekle</button>
+        </form>
+        <div class="watch-chips" id="watchChips"></div>
+        <div class="watch-pop"><span class="hint">Hızlı ekle:</span> <span id="watchPopular"></span></div>
+      </div>
+      <div class="box cve-ctl">
+        <h2>Tarama</h2>
+        <div class="cve-stats" id="cveStats"></div>
+        <div class="form-grid">
+          <label for="cveDays">İlk taramada geriye</label>
+          <select id="cveDays"><option value="7">7 gün</option><option value="30">30 gün</option><option value="60">60 gün</option><option value="119">120 gün</option></select>
+          <label for="cveKey">NVD API anahtarı <span class="hint">(isteğe bağlı)</span></label>
+          <input type="password" id="cveKey" placeholder="Boş bırakabilirsin" autocomplete="off">
+        </div>
+        <p class="hint">Anahtarsız da çalışır; ücretsiz anahtar taramayı ~10 kat hızlandırır:
+          <a href="https://nvd.nist.gov/developers/request-an-api-key" target="_blank" rel="noopener noreferrer">nvd.nist.gov/developers</a></p>
+        <div class="row">
+          <button class="btn primary" id="cveScan">Şimdi tara</button>
+          <button class="btn" id="cveSaveCfg">Kaydet</button>
+          <button class="btn ghost" id="cveSeenAll">Hepsini görüldü say</button>
+        </div>
+        <div class="cve-scanst" id="cveScanState"></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div class="search"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2"/></svg>
+        <input id="cveQ" type="search" placeholder="Ara: CVE numarası, ürün, açıklama" autocomplete="off" aria-label="CVE'lerde ara"></div>
+      <select id="cveVendor" aria-label="Firma"><option value="">Tüm firmalar</option></select>
+      <select id="cveMin" aria-label="En düşük CVSS"><option value="0">Tüm puanlar</option><option value="4">CVSS ≥ 4</option><option value="7" selected>CVSS ≥ 7</option><option value="9">CVSS ≥ 9</option></select>
+      <select id="cveRange" aria-label="Zaman"><option value="7">Son 7 gün</option><option value="30" selected>Son 30 gün</option><option value="120">Son 120 gün</option></select>
+      <span class="chip" id="cveKev" data-s="KEV">Yalnızca aktif istismar</span>
+      <span class="count" id="cveResCount"></span>
+    </div>
+    <div id="cveList"></div>
+  </section>
+
+  <!-- ─────────── entegrasyonlar ─────────── -->
+  <section class="view" id="integrationsView" hidden>
+    <div class="int-grid">
+      <div class="box">
+        <h2>Telegram</h2>
+        <label class="inline"><input type="checkbox" id="tgOn"> Telegram bildirimlerini aç</label>
+        <div class="form-grid">
+          <label for="tgToken">Bot token</label><input type="password" id="tgToken" placeholder="123456789:AA…" autocomplete="off">
+          <label for="tgChat">Sohbet kimliği</label>
+          <div class="inrow"><input type="text" id="tgChat" placeholder="-1001234567890 ya da @kanaladi"><button class="btn sm" id="tgChats" type="button">Sohbetleri bul</button></div>
+        </div>
+        <div class="tg-chats" id="tgChatList"></div>
+        <label class="inline"><input type="checkbox" id="tgCmd"> Bot komutlarını aç (/son, /kritik, /tr, /cve, /ara, /durum)</label>
+        <label class="inline"><input type="checkbox" id="tgImg"> Haber görselini de gönder</label>
+        <div class="row"><button class="btn primary" id="tgSave">Kaydet</button><button class="btn" id="tgTest">Test mesajı gönder</button></div>
+        <details class="howto"><summary>Kurulum (2 dakika)</summary><ol>
+          <li>Telegram'da <b>@BotFather</b>'a yaz → <code>/newbot</code> → bota ad ver → verdiği <b>token</b>'ı yukarıya yapıştır.</li>
+          <li><b>Kişisel bildirim:</b> botuna <code>/start</code> yaz, burada <b>Sohbetleri bul</b>'a bas, çıkan sohbete tıkla.</li>
+          <li><b>Kanal:</b> botu kanala <b>yönetici</b> olarak ekle; sohbet kimliğine <code>@kanaladi</code> yaz (gizli kanalda kanala bir mesaj at, Sohbetleri bul).</li>
+          <li><b>Grup:</b> botu gruba ekle, grupta <code>/start</code> yaz, Sohbetleri bul.</li>
+          <li>Kaydet → Test mesajı gönder.</li></ol>
+          <p class="hint">Birden fazla sohbete göndermek için kimlikleri virgülle ayır. Komutlara yalnızca bu sohbetler yanıt alır.</p></details>
+      </div>
+      <div class="box">
+        <h2>Discord</h2>
+        <label class="inline"><input type="checkbox" id="dcOn"> Discord bildirimlerini aç</label>
+        <div class="form-grid">
+          <label for="dcHook">Webhook adresi</label><input type="password" id="dcHook" placeholder="https://discord.com/api/webhooks/…" autocomplete="off">
+          <label for="dcName">Görünen ad</label><input type="text" id="dcName" placeholder="KageBot">
+        </div>
+        <label class="inline"><input type="checkbox" id="dcImg"> Haber görselini de gönder</label>
+        <div class="row"><button class="btn primary" id="dcSave">Kaydet</button><button class="btn" id="dcTest">Test mesajı gönder</button></div>
+        <details class="howto"><summary>Kurulum (1 dakika)</summary><ol>
+          <li>Discord'da kanalın yanındaki ⚙ <b>Kanalı düzenle</b> → <b>Entegrasyonlar</b> → <b>Webhook'lar</b> → <b>Yeni webhook</b>.</li>
+          <li><b>Webhook URL'sini kopyala</b> → yukarıya yapıştır → Kaydet → Test mesajı gönder.</li></ol>
+          <p class="hint">Bildirimler renkli kart olarak gelir: başlık, özet, seviye, kaynaklar ve görsel.</p></details>
+      </div>
+      <div class="box">
+        <h2>Otomatik haber bildirimi</h2>
+        <label class="inline"><input type="checkbox" id="auOn"> Her senkrondan sonra kurala uyan yeni haberleri gönder</label>
+        <div class="form-grid">
+          <label for="auSev">En düşük seviye</label>
+          <select id="auSev"><option value="KRİTİK">Yalnızca kritik</option><option value="YÜKSEK">Yüksek ve üstü</option><option value="ORTA">Orta ve üstü</option><option value="DÜŞÜK">Hepsi</option></select>
+          <label>Bölge</label>
+          <div class="inrow"><label class="inline"><input type="checkbox" id="auWorld"> Dünya</label><label class="inline"><input type="checkbox" id="auTr"> Türkiye</label></div>
+          <label for="auKw">Anahtar kelimeler</label><input type="text" id="auKw" placeholder="Boşsa hepsi · ör: fidye, e-devlet, microsoft, CVE-2026">
+          <label for="auMax">Senkron başına en fazla</label><input type="number" id="auMax" min="1" max="50">
+        </div>
+        <p class="hint">Yalnızca son 12 saatte yayımlanan haberler gönderilir; bir haber aynı yere ikinci kez gitmez.</p>
+        <h2 style="margin-top:18px">CVE bildirimi</h2>
+        <label class="inline"><input type="checkbox" id="cvOn"> İzlenen firmalarda yeni CVE çıkınca gönder</label>
+        <div class="form-grid">
+          <label for="cvMin">En düşük CVSS</label><input type="number" id="cvMin" min="0" max="10" step="0.1">
+        </div>
+        <label class="inline"><input type="checkbox" id="cvKev"> Aktif istismar edilenleri (CISA KEV) puandan bağımsız gönder</label>
+        <div class="row"><button class="btn primary" id="auSave">Kaydet</button></div>
+      </div>
+      <div class="box">
+        <h2>Son gönderimler</h2>
+        <div id="deliveries" class="deliv"></div>
+      </div>
+    </div>
   </section>
 
   <!-- ─────────── kaynaklar ─────────── -->
@@ -294,13 +406,18 @@
           <button class="btn" id="saveDraft">Taslağı kaydet</button>
           <button class="btn danger" id="markPosted">Paylaşıldı olarak işaretle</button>
         </div>
+        <div class="row send-row" id="sendRow">
+          <span class="hint">Kartı gönder:</span>
+          <button class="btn" id="sendTg" data-t="telegram">Telegram'a gönder</button>
+          <button class="btn" id="sendDc" data-t="discord">Discord'a gönder</button>
+        </div>
       </div>
     </div>
   </div>
 </div>
 
 <div id="toast" aria-live="polite"></div>
-<div class="keys">1–7 sekme · / ara · Shift+R senkron · Esc kapat</div>
+<div class="keys">1–9 sekme · / ara · Shift+R senkron · Esc kapat</div>
 <script type="module" src="/js/main.js"></script>
 </body>
 </html>

@@ -21,6 +21,11 @@ CREATE TABLE IF NOT EXISTS items(
 );
 CREATE INDEX IF NOT EXISTS ix_region_pub ON items(region, published);
 CREATE INDEX IF NOT EXISTS ix_status ON items(status);
+CREATE TABLE IF NOT EXISTS deliveries(
+    target TEXT, key TEXT, title TEXT, at REAL, ok INTEGER DEFAULT 1, info TEXT,
+    PRIMARY KEY(target, key)
+);
+CREATE INDEX IF NOT EXISTS ix_deliv_at ON deliveries(at);
 """
 
 
@@ -81,6 +86,28 @@ class ItemRepository:
     def set_image(self, ids: list[str], url: str) -> None:
         with self._conn() as con:
             con.executemany("UPDATE items SET image=? WHERE id=?", [(url, i) for i in ids])
+
+    # ── gönderim kaydı (Telegram/Discord'a aynı şey iki kez gitmesin) ──
+    def delivered(self, target: str, keys: list[str]) -> bool:
+        if not keys:
+            return False
+        q = ",".join("?" * len(keys))
+        with self._conn() as con:
+            return con.execute(f"SELECT 1 FROM deliveries WHERE ok=1 AND target=? AND key IN ({q}) LIMIT 1",
+                               [target, *keys]).fetchone() is not None
+
+    def mark_delivered(self, target: str, keys: list[str], title: str, ok: bool = True, info: str = "") -> None:
+        import time
+        with self._conn() as con:
+            for k in keys:
+                con.execute("INSERT OR REPLACE INTO deliveries(target,key,title,at,ok,info) VALUES(?,?,?,?,?,?)",
+                            (target, k, title[:300], time.time(), 1 if ok else 0, info[:300]))
+
+    def recent_deliveries(self, limit: int = 30) -> list[dict]:
+        with self._conn() as con:
+            rows = con.execute("SELECT target, title, MAX(at) at, ok, info FROM deliveries GROUP BY target, title "
+                               "ORDER BY at DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(r) for r in rows]
 
     def counts_by_region(self) -> dict[str, int]:
         with self._conn() as con:

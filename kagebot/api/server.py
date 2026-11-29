@@ -16,7 +16,7 @@ MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
         ".js": "text/javascript; charset=utf-8", ".json": "application/json",
         ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon",
         ".webmanifest": "application/manifest+json"}
-MAX_BODY = 2 * 1024 * 1024
+MAX_BODY = 24 * 1024 * 1024        # kart PNG'si (base64) Telegram/Discord'a gönderilirken
 
 
 def make_handler(router: Router, web_dir: Path):

@@ -81,7 +81,7 @@
 [data-ui=karanlik] .tabs .c{border-radius:0}
 
 /* kontroller */
-[data-ui=karanlik] .search,[data-ui=karanlik] select,[data-ui=karanlik] input[type=text],[data-ui=karanlik] input[type=number],[data-ui=karanlik] textarea{background:#000;border-color:var(--line2)}
+[data-ui=karanlik] .search,[data-ui=karanlik] select,[data-ui=karanlik] input[type=text],[data-ui=karanlik] input[type=number],[data-ui=karanlik] input[type=password],[data-ui=karanlik] textarea{background:#000;border-color:var(--line2)}
 [data-ui=karanlik] .chip{text-transform:uppercase;letter-spacing:1.5px;font-size:10.5px;font-weight:700}
 [data-ui=karanlik] .chip.on{background:var(--c);color:#000;border-color:var(--c)}
 [data-ui=karanlik] .chip.on::before{display:none}

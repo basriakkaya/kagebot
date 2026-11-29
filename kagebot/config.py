@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
 import threading
@@ -66,6 +67,14 @@ class Paths:
         (home / "images").mkdir(exist_ok=True)
         return cls(home=home, db=home / "kagebot.db", settings=home / "settings.json",
                    sources=home / "sources.json", images=home / "images")
+
+    @property
+    def integrations(self) -> Path:
+        return self.home / "integrations.json"
+
+    @property
+    def watchlist(self) -> Path:
+        return self.home / "cve_watchlist.json"
 
 
 # ───────────────────────── JSON dosya deposu ─────────────────────────
@@ -169,3 +178,81 @@ class SourceStore:
     def reset(self) -> list[dict]:
         shutil.copyfile(DEFAULT_SOURCES_FILE, self.file.path)
         return self.all()
+
+
+# ───────────────────────── entegrasyonlar (Telegram / Discord) ─────────────────────────
+SEVERITY_ORDER = ["DÜŞÜK", "ORTA", "YÜKSEK", "KRİTİK"]
+DEFAULT_INTEGRATIONS: dict[str, Any] = {
+    "telegram": {"enabled": False, "token": "", "chat_id": "", "commands": True, "send_image": True},
+    "discord": {"enabled": False, "webhook": "", "username": "KageBot", "send_image": True},
+    # otomatik haber bildirimi: her senkrondan sonra kurala uyan YENİ haberler gönderilir
+    "auto": {"enabled": False, "min_severity": "YÜKSEK", "regions": ["world", "tr"], "keywords": [],
+             "max_per_sync": 5},
+    # CVE takibi bildirimi
+    "cve": {"enabled": True, "min_cvss": 7.0, "kev_always": True},
+}
+SECRET_FIELDS = {("telegram", "token"), ("discord", "webhook")}
+MASK = "••••••"
+
+
+def _mask(v: str) -> str:
+    return (MASK + v[-4:]) if v else ""
+
+
+class IntegrationStore:
+    """Bildirim ayarları. Gizli alanlar (bot token, webhook) API'den maskeli döner, dosyada açık durur
+    (yerel kullanıcı klasöründe; başka bir yere gönderilmez)."""
+
+    def __init__(self, path: Path):
+        self.file = JsonFile(path)
+
+    def get(self) -> dict:
+        raw = self.file.read({})
+        out = {}
+        for sec, defaults in DEFAULT_INTEGRATIONS.items():
+            cur = raw.get(sec) if isinstance(raw.get(sec), dict) else {}
+            out[sec] = {k: cur.get(k, v) for k, v in defaults.items()}
+        return out
+
+    def public(self) -> dict:
+        d = self.get()
+        for sec, key in SECRET_FIELDS:
+            d[sec][key] = _mask(d[sec][key])
+        return d
+
+    def update(self, patch: dict) -> dict:
+        d = self.get()
+        for sec, defaults in DEFAULT_INTEGRATIONS.items():
+            p = patch.get(sec)
+            if not isinstance(p, dict):
+                continue
+            for k, default in defaults.items():
+                if k not in p:
+                    continue
+                v = p[k]
+                if (sec, k) in SECRET_FIELDS:
+                    v = str(v or "").strip()
+                    if v.startswith(MASK):        # maskeli değer geri geldi: değiştirme
+                        continue
+                    if sec == "discord" and v and not re.match(r"^https://(ptb\.|canary\.)?discord(app)?\.com/api/webhooks/\d+/[\w-]+$", v):
+                        raise ValueError("Discord webhook adresi geçersiz (https://discord.com/api/webhooks/… olmalı)")
+                    if sec == "telegram" and v and not re.match(r"^\d{5,}:[\w-]{20,}$", v):
+                        raise ValueError("Telegram bot token biçimi geçersiz (123456:ABC… olmalı)")
+                elif isinstance(default, bool):
+                    v = bool(v)
+                elif isinstance(default, float):
+                    v = max(0.0, min(10.0, float(v)))
+                elif isinstance(default, int):
+                    v = max(1, min(50, int(v)))
+                elif isinstance(default, list):
+                    if isinstance(v, str):
+                        v = [x for x in re.split(r"[,\n]", v)]
+                    v = [str(x).strip()[:60] for x in v if str(x).strip()][:50]
+                else:
+                    v = str(v or "").strip()[:200]
+                d[sec][k] = v
+        if d["auto"]["min_severity"] not in SEVERITY_ORDER:
+            d["auto"]["min_severity"] = "YÜKSEK"
+        d["auto"]["regions"] = [r for r in d["auto"]["regions"] if r in ("world", "tr")] or ["world", "tr"]
+        self.file.write(d)
+        return self.public()

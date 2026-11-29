@@ -144,4 +144,86 @@ def build_router(app) -> Router:
     def ollama_test(req: Request):
         return app.posts.test_ollama()
 
+    # ── entegrasyonlar: Telegram / Discord ──
+    @r.get("/api/integrations")
+    def integrations(req: Request):
+        return {**app.integrations.public(), "deliveries": app.repo.recent_deliveries(25),
+                "chats": list(app.notify.seen_chats.values())}
+
+    @r.post("/api/integrations")
+    def integrations_save(req: Request):
+        try:
+            return app.integrations.update(req.body)
+        except ValueError as e:
+            raise HttpError(400, str(e))
+
+    @r.post("/api/integrations-test")
+    def integrations_test(req: Request):
+        try:
+            return {"ok": True, "msg": app.notify.test(str(req.body.get("target")))}
+        except Exception as e:
+            return {"ok": False, "msg": str(e)}
+
+    @r.post("/api/send")
+    def send(req: Request):
+        """Haberi Telegram/Discord'a gönder. card_png: post düzenleyicideki kartın PNG'si (base64, isteğe bağlı)."""
+        it = app.ranking.find(str(req.body.get("id")))
+        if not it:
+            raise HttpError(404, "haber bulunamadı")
+        png = None
+        if req.body.get("card_png"):
+            import base64
+            raw = str(req.body["card_png"]).split(",", 1)[-1]
+            try:
+                png = base64.b64decode(raw, validate=True)
+            except Exception:
+                raise HttpError(400, "kart görseli okunamadı")
+            if not png.startswith(b"\x89PNG"):
+                raise HttpError(400, "kart görseli PNG değil")
+        targets = req.body.get("targets") or None
+        try:
+            res = app.notify.send_item(it, targets, png, force=bool(req.body.get("force")))
+        except Exception as e:
+            raise HttpError(400, str(e))
+        return {"ok": any(v == "ok" for v in res.values()), "result": res}
+
+    # ── CVE takibi ──
+    @r.get("/api/cve")
+    def cve_list(req: Request):
+        rows = app.cve.list(vendor=req.query.get("vendor") or None, min_cvss=float(req.query.get("min_cvss") or 0),
+                            kev_only=req.query.get("kev") == "1", days=req.int("days", 30, 1, 365),
+                            q=(req.query.get("q") or "").strip()[:80])
+        return {"items": rows, "config": app.cve.public_config(), "stats": app.cve.stats()}
+
+    @r.post("/api/cve-config")
+    def cve_config(req: Request):
+        cfg = app.cve.update_config(req.body)
+        app.cve.wake()
+        return cfg
+
+    @r.post("/api/cve-scan")
+    def cve_scan(req: Request):
+        if app.cve.scanning:
+            return {"ok": False, "msg": "tarama zaten sürüyor"}
+        if not app.cve.config()["items"]:
+            return {"ok": False, "msg": "önce izlenecek bir firma ekle"}
+        import threading
+        threading.Thread(target=app.cve.scan, daemon=True, name="kagebot-cve-scan").start()
+        return {"ok": True, "msg": "tarama başladı"}
+
+    @r.post("/api/cve-seen")
+    def cve_seen(req: Request):
+        app.cve.mark_seen(req.body.get("ids") or None)
+        return {"ok": True}
+
+    @r.post("/api/cve-send")
+    def cve_send(req: Request):
+        rows = app.cve.get_many([str(x) for x in (req.body.get("ids") or [])][:20])
+        if not rows:
+            raise HttpError(404, "CVE bulunamadı")
+        if not app.notify.targets():
+            raise HttpError(400, "Açık ve ayarlı bir bildirim hedefi yok (Entegrasyonlar sekmesi)")
+        res = app.notify.send_cves(rows, force=True)
+        return {"ok": any(v == "ok" for v in res.values()), "result": res}
+
     return r

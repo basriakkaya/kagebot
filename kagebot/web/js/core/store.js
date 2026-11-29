@@ -2,7 +2,7 @@
 import {SEVERITIES} from "./format.js";
 
 export const NEWS_TABS = ["world", "tr", "queue", "posted"];
-export const TABS = ["world", "tr", "queue", "posted", "sources", "settings", "help"];
+export const TABS = ["world", "tr", "queue", "posted", "cve", "sources", "integrations", "settings", "help"];
 
 export const S = {
   tab: "world",

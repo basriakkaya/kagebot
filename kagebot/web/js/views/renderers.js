@@ -1,6 +1,10 @@
 // Haber listesi şablonu: saf HTML üretici (yan etkisiz)
 import {esc} from "../core/dom.js";
 import {LABEL, SEV_TXT, SEV_VAR, ago} from "../core/format.js";
+import {S} from "../core/store.js";
+
+const canSend = () => { const t = S.integrations; return !!t && ((t.telegram.enabled && t.telegram.chat_id) || (t.discord.enabled && t.discord.webhook)); };
+const sendBtn = () => canSend() ? `<button class="btn sm" data-a="send" title="Telegram/Discord'a gönder">Bildir</button>` : "";
 
 const sevHTML = it => `<span class="sev s-${it.severity}">${SEV_TXT[it.severity]}</span>`;
 const srcTxt = it => esc(it.sources[0]) + (it.sources.length > 1 ? ` <span class="multi">+${it.sources.length - 1}</span>` : "");
@@ -17,11 +21,11 @@ function tagsHTML(it, max = 4) {
 }
 
 function actsHTML(it, tab) {
-  if (tab === "queue") return `<button class="btn primary sm" data-a="post">Post oluştur</button>
+  if (tab === "queue") return `<button class="btn primary sm" data-a="post">Post oluştur</button>${sendBtn()}
     <button class="btn sm" data-a="posted">Paylaşıldı</button><button class="btn ghost sm" data-a="new">Çıkar</button>`;
   if (tab === "posted") return `<button class="btn sm" data-a="post">Postu aç</button><button class="btn ghost sm" data-a="queued">Kuyruğa al</button>`;
   return `<button class="btn primary sm" data-a="post">Post oluştur</button>
-    ${it.status === "queued" ? `<button class="btn sm" data-a="new">Kuyruktan çıkar</button>` : `<button class="btn sm" data-a="queued">Kuyruğa ekle</button>`}
+    ${it.status === "queued" ? `<button class="btn sm" data-a="new">Kuyruktan çıkar</button>` : `<button class="btn sm" data-a="queued">Kuyruğa ekle</button>`}${sendBtn()}
     <button class="btn ghost sm" data-a="hidden" title="Listeden gizle">Gizle</button>`;
 }
 

@@ -56,6 +56,16 @@ export function initNews() {
     if (!it) return;
     const action = b.dataset.a;
     if (action === "post") return openPost(it);
+    if (action === "send") {
+      b.disabled = true;
+      try {
+        const r = await api("/api/send", {id: it.id});
+        const msg = Object.entries(r.result).map(([k, v]) => `${k}: ${v === "ok" ? "gönderildi" : v}`).join(" · ");
+        toast(msg, !r.ok);
+      } catch (err) { toast(err.message, true); }
+      finally { b.disabled = false; }
+      return;
+    }
     try {
       await api("/api/status-set", {ids: it.ids, status: action});
       toast(STATUS_MSG[action]);

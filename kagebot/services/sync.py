@@ -23,6 +23,7 @@ class SyncService:
         self.repo, self.sources, self.settings = repo, sources, settings
         self.ranking, self.state, self.http = ranking, state, http
         self._wake = threading.Event()
+        self.after_refresh: list = []          # senkron sonrası çağrılır (ör. otomatik bildirim)
 
     # ── tek senkron ──
     def refresh(self) -> bool:
@@ -66,6 +67,9 @@ class SyncService:
             bad = sum(1 for r in results if not r.ok)
             log(f"senkron bitti: +{new} yeni haber, {bad} kaynak hatalı")
             st.last_refresh = time.time()
+            started = st.last_refresh
+            for hook in self.after_refresh:
+                threading.Thread(target=hook, args=(started,), daemon=True).start()
             return True
         except Exception as e:
             st.push_event(f"Senkron hatası · {e}", "err")

@@ -18,6 +18,9 @@ REQUIRED = (
     "kagebot/web/index.html",
     "kagebot/web/js/main.js",
     "kagebot/web/assets/logos/full1.png",
+    "kagebot/web/assets/topics/genel.jpg",
+    "kagebot/web/js/views/cve.js",
+    "kagebot/web/js/views/integrations.js",
     "scripts/install.sh",
     "scripts/install.ps1",
 )

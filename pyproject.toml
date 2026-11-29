@@ -32,4 +32,4 @@ version = {attr = "kagebot.__version__"}
 include = ["kagebot*"]
 
 [tool.setuptools.package-data]
-kagebot = ["data/*.json", "web/*.html", "web/css/*.css", "web/js/**/*.js", "web/assets/logos/*.png"]
+kagebot = ["data/*.json", "web/*.html", "web/css/*.css", "web/js/**/*.js", "web/assets/logos/*.png", "web/assets/topics/*.jpg"]
