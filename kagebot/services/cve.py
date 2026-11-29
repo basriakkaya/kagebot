@@ -197,6 +197,7 @@ class CveService:
             # yeni eklenen terim için ilk tarama baştan yapılsın
             d["cursor"] = {k: v for k, v in d.get("cursor", {}).items() if k in seen}
             d["items"] = items[:60]
+            self.prune(d["items"])
         if "days" in patch:
             d["days"] = max(1, min(MAX_WINDOW_DAYS, int(patch["days"])))
         if "nvd_key" in patch and not str(patch["nvd_key"]).startswith("•"):
@@ -285,6 +286,7 @@ class CveService:
                     stats["errors"] += 1
                     self.last_error = f"{term}: {e}"
                     log("CVE taraması:", term, e)
+            self.prune(cfg["items"])
             # KEV kataloğundan izlenen firmalara ait son eklenenler (NVD penceresi dışında kalsa bile)
             self._kev_watch(items, cfg["days"])
             self._refresh_epss()
@@ -325,6 +327,24 @@ class CveService:
                                 "summary=?,cwe=?,refs=?,kev=?,kev_date=?,ransomware=? WHERE id=?", row[1:] + (r["id"],))
                     n_upd += 1
         return n_new, n_upd, ids
+
+    def prune(self, items: list[dict]) -> int:
+        """İzleme listesinden çıkarılan terimlerin ve artık eşleşmeyen (ör. eski sürümde yanlış eşleşmiş
+        üçüncü taraf) kayıtların CVE'lerini siler."""
+        terms = {_norm(w["term"]): w["term"] for w in items}
+        gone = []
+        with self._conn() as con:
+            for r in con.execute("SELECT id, watch, vendor, products, summary FROM cves"):
+                term = terms.get(_norm(r["watch"] or ""))
+                if not term:
+                    gone.append(r["id"])
+                    continue
+                vendors = [v.strip() for v in (r["vendor"] or "").split(",") if v.strip()]
+                pairs = [(v, p.strip()) for v in vendors for p in ((r["products"] or "").split(",") or [""])] or []
+                if vendors and vendors != [term] and not match_watch(term, {"pairs": pairs, "summary": r["summary"] or ""}):
+                    gone.append(r["id"])
+            con.executemany("DELETE FROM cves WHERE id=?", [(i,) for i in gone])
+        return len(gone)
 
     def _kev_watch(self, items: list[dict], days: int) -> None:
         if not self._kev:

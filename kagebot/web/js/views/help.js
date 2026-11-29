@@ -24,11 +24,24 @@ export async function loadHelp() {
     $("#dataDir").textContent = info.data_dir;
     $("#appVersion").textContent = "v" + info.version;
     $("#appPlatform").textContent = info.platform;
+    $("#aiPrompt").textContent = (await api("/api/ai-prompt")).text;
   } catch { /* bilgi yoksa sessiz geç */ }
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {                                       // http üzerinde clipboard API kapalı olabilir
+    const ta = Object.assign(document.createElement("textarea"), {value: text});
+    document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  }
 }
 
 export function initHelp() {
   showOS(detectOS());
+  $("#aiCopy").addEventListener("click", async () => {
+    await copyText($("#aiPrompt").textContent);
+    toast("Kurulum metni kopyalandı. Yapay zekâ asistanına yapıştır.");
+  });
   $("#osSwitch").addEventListener("click", e => { const b = e.target.closest("button"); if (b) showOS(b.dataset.os); });
   $("#helpView").addEventListener("click", async e => {
     const b = e.target.closest("[data-copy]");

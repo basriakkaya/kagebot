@@ -56,6 +56,12 @@ def build_router(app) -> Router:
     def info(req: Request):
         return {"version": __version__, "data_dir": str(app.paths.home), "platform": app.platform}
 
+    @r.get("/api/ai-prompt")
+    def ai_prompt(req: Request):
+        """Yapay zekâ asistanına yapıştırılacak kurulum metni (docs/AI_KURULUM.md ile aynı)."""
+        from ..config import PKG_DIR
+        return {"text": (PKG_DIR / "data" / "ai_kurulum.txt").read_text(encoding="utf-8")}
+
     @r.post("/api/shutdown")
     def shutdown(req: Request):
         """'kagebot kapat' komutu: yalnızca veri klasöründeki anahtarı bilen kapatabilir."""

@@ -4,12 +4,15 @@
 
 # KageBot
 
+**Türkçe** · [English](README.en.md)
+
 **Yerel siber güvenlik haber istihbarat terminali**
 
-Dünya ve Türkiye siber güvenlik haberlerini toplar, aynı olayı anlatan haberleri birleştirir,
-önem sırasına koyar, Instagram potansiyeline göre sıralar ve tek tıkla post görseli + açıklama üretir.
+Dünya ve Türkiye siber güvenlik haberlerini toplar, aynı olayı anlatan haberleri birleştirir, önem sırasına koyar;
+haber görselli **Instagram post ve story** kartı üretir, haberleri **Telegram** ve **Discord**'a gönderir,
+izlediğin firmaların **CVE**'lerini takip eder.
 
-Tamamen **senin bilgisayarında** çalışır · hesap, API anahtarı, bulut yok · yalnızca Python
+Tamamen **senin bilgisayarında** çalışır · hesap ve bulut yok · yalnızca Python
 
 [![Yıldız](https://img.shields.io/github/stars/basriakkaya/kagebot?style=flat-square&color=e63946&label=y%C4%B1ld%C4%B1z)](https://github.com/basriakkaya/kagebot/stargazers)
 [![Fork](https://img.shields.io/github/forks/basriakkaya/kagebot?style=flat-square&color=e63946)](https://github.com/basriakkaya/kagebot/forks)
@@ -23,6 +26,9 @@ Tamamen **senin bilgisayarında** çalışır · hesap, API anahtarı, bulut yok
 ---
 
 ## ⚡ Hızlı kurulum
+
+> 🤖 **Yapay zekâ ile kur:** [docs/AI_KURULUM.md](docs/AI_KURULUM.md) içindeki metni kopyalayıp komut çalıştırabilen
+> bir asistana (Claude, ChatGPT, Gemini, Copilot, Cursor…) yapıştır; kurar, doğrular, sonucu söyler.
 
 ### macOS
 
@@ -73,7 +79,7 @@ Kurulum `kagebot` komutunu ekler (macOS/Linux: `~/.local/bin`, Windows: kullanı
 
 Kısa hali: `kage ac`, `kage kapat`, `kage help`… İngilizce karşılıkları da çalışır: `start`, `stop`, `status`, `restart`, `logs`.
 
-📖 **Ayrıntılı kullanım rehberi:** [docs/KULLANIM.md](docs/KULLANIM.md) — günlük akış, sekmeler, post düzenleyici, puanlama, kaynaklar, sorun giderme.
+📖 **Ayrıntılı kullanım rehberi:** [docs/KULLANIM.md](docs/KULLANIM.md) — günlük akış, post/story, Telegram, Discord, CVE takibi, sorun giderme · English: [docs/USAGE.md](docs/USAGE.md)
 
 ### Kurulumsuz (zip)
 
@@ -103,31 +109,44 @@ Komut satırı seçenekleri: `kagebot --port 1338 --no-browser --home /baska/kla
 | **Verilerin** | `~/Library/Application Support/KageBot` (Linux: `~/.local/share/kagebot`) | `%APPDATA%\KageBot` |
 | **Kaldır** | `~/.kagebot`, `~/.local/bin/kagebot` ve masaüstü kısayolunu sil | `%LOCALAPPDATA%\KageBot` ve kısayolları sil |
 
-Haberler, post kuyruğu, ayarlar ve kaynak listesi uygulamadan ayrı tutulur; güncellemede silinmez. Uygulamanın içindeki **07 Kurulum** sekmesi de aynı adımları, bulunduğun işletim sistemine göre gösterir.
+Haberler, post kuyruğu, CVE'ler, ayarlar ve entegrasyonlar uygulamadan ayrı tutulur; güncellemede silinmez. Güncelledikten sonra `kage yeniden`. Uygulamanın içindeki **09 Kurulum** sekmesi de aynı adımları, bulunduğun işletim sistemine göre gösterir.
 
 ---
 
 ## Ne yapar?
 
-- **21 kaynak** (The Hacker News, BleepingComputer, The Record, CISA, Siber Bülten, Google News TR aramaları…), Kaynaklar sekmesinden düzenlenebilir
-- **Önem puanı (0–100):** zero-day, aktif istismar, fidye yazılımı, veri sızıntısı, APT, kritik altyapı… (TR + EN), marka ve CVE bonusu, kaç kaynağın yazdığı, zamanla sönme
-- **Kümeleme:** aynı olayı anlatan haberler tek kartta birleşir (16 kaynağın yazdığı bir saldırı tek satır olur)
-- **Instagram potansiyeli:** tanınan marka, milyon/milyar ölçeği, operasyon/gözaltı, Türkiye bağlantısı
-- **Post oluşturucu:** 1080×1350 / 1080×1080 / 1080×1920 kart, 6 tema, hazır açıklama + hashtag, PNG indir
-  - **Sade görünüm:** tekrar eden marka/etiket/slogan yok; uzun başlık otomatik başlık + alt başlığa bölünür; "N kaynak doğruladı"
-  - **Haber görseli arka planda:** habere ait görsel (RSS ya da haberin sayfasındaki kapak görseli) hafif bulanık, karartılmış ve tema rengiyle tonlanmış arka plan olur; bulanıklık ayarlanabilir. Görseller haber sitelerine aittir; paylaşmadan önce kullanım hakkını göz önünde bulundur
-- **Yerel AI (isteğe bağlı):** [Ollama](https://ollama.com) kuruluysa başlık ve açıklamayı Türkçeleştirir
-- **4 görünüm:** Karanlık (parçacık logolu WebGL başlık), Konsol, Bülten, Komuta — telefon, tablet ve masaüstüne uyumlu
+### 📰 Haber istihbaratı
+- **21 kaynak** (The Hacker News, BleepingComputer, The Record, CISA, Siber Bülten, Google News TR aramaları…), düzenlenebilir
+- **Önem puanı (0–100):** zero-day, aktif istismar, fidye yazılımı, veri sızıntısı, APT, kritik altyapı (TR + EN), marka ve CVE bonusu, kaynak sayısı, zamanla sönme
+- **Kümeleme:** aynı olayı anlatan haberler tek kartta birleşir · **Instagram potansiyeli** ayrı puanlanır
+
+### 🖼️ Instagram post ve story
+- **4 kalıp:** Post 4:5 (1080×1350), Post 3:4 (1080×1440), Kare 1:1, **Story 9:16** — 2026 kurallarına göre güvenli alanlar (story'de üst 250 / alt 340 px, ızgarada 3:4 kırpma), önizlemede **güvenli alan kılavuzu**
+- **Haber görseli arka planda:** RSS → haber sayfası → Google News haberleri için Bing News eşleştirmesi; bulunamazsa konuya uygun **hazır arka plan** (12 konu, KageBot için üretildi) ya da **kendi görselin**
+- **Sade görünüm**, 6 renk teması, bulanıklık ayarı · açıklamada **2.200 karakter / 5 hashtag** sayacı · tek tıkla PNG
+
+### 📣 Telegram ve Discord
+- **Telegram botu:** kanal / grup / kişiye görselli bildirim; `/son` `/tr` `/kritik` `/ara` `/cve` `/durum` komutları (yalnızca yetkili sohbet)
+- **Discord webhook:** renkli embed + görsel
+- **Elle** (haber listesinden ya da post düzenleyicideki kartla) veya **otomatik** (seviye, bölge, anahtar kelime kuralı); aynı haber iki kez gitmez
+
+### 🧬 CVE takibi
+- Yalnızca **seçtiğin firma/ürünler** (Fortinet, Microsoft, Cisco IOS XE…) · **NVD 2.0 + CISA KEV + FIRST EPSS**
+- CVSS, etkilenen ürünler, CWE, **aktif istismar** ve **fidye** işaretleri, EPSS · iki saatte bir artımlı tarama · yeni CVE'de bildirim
+
+### ⌨️ Kullanım kolaylığı
+- `kage ac` / `kage kapat` / `kage durum` / `kage help` · tek tema (Karanlık, parçacık logolu WebGL başlık) · telefon, tablet, masaüstü
+- **Yerel AI (isteğe bağlı):** [Ollama](https://ollama.com) ile Türkçe başlık ve açıklama
 
 <table><tr>
-<td><img src="docs/img/konsol.jpg" alt="Konsol"></td>
-<td><img src="docs/img/bulten.jpg" alt="Bülten"></td>
-</tr><tr>
-<td><img src="docs/img/komuta.jpg" alt="Komuta"></td>
 <td><img src="docs/img/post.jpg" alt="Post oluşturucu"></td>
+<td><img src="docs/img/story.jpg" alt="Story kalıbı ve güvenli alan kılavuzu"></td>
+</tr><tr>
+<td><img src="docs/img/cve.jpg" alt="CVE takibi"></td>
+<td><img src="docs/img/entegrasyon.jpg" alt="Telegram ve Discord entegrasyonu"></td>
 </tr></table>
 
-<img src="docs/img/telefon.jpg" alt="Telefon görünümleri">
+<img src="docs/img/telefon.jpg" alt="Telefon görünümü">
 
 ---
 
@@ -140,7 +159,7 @@ kagebot/
 ├── domain/      saf iş mantığı: metin, kurallar, kümeleme, puanlama (dosya/ağ yok)
 ├── ingest/      HTTP istemcisi, RSS/Atom ayrıştırıcı, kaynak okuyucu
 ├── storage/     SQLite deposu (SQL yalnızca burada)
-├── services/    senkron, sıralama, post üretimi, canlı durum
+├── services/    senkron, sıralama, post, görsel, bildirim (Telegram/Discord), CVE takibi, canlı durum
 ├── api/         yönlendirici, REST uç noktaları, statik sunucu
 ├── web/         arayüz: ES modülleri (core · views · post · ui · fx) + CSS katmanları
 ├── config.py    yollar, ayarlar, kaynak listesi
@@ -148,7 +167,7 @@ kagebot/
 ```
 
 - Sıfır harici bağımlılık (Python standart kütüphanesi + düz JavaScript)
-- 47 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
+- 63 test (birim + gerçek sunucuyla uçtan uca), GitHub Actions ile macOS / Windows / Linux × Python 3.9 / 3.13
 
 ## Sorun giderme
 
@@ -157,5 +176,6 @@ kagebot/
 | Port meşgul | `kagebot --port 1338` |
 | macOS'ta SSL / sertifika hatası | `/Applications/Python 3.x/Install Certificates.command` dosyasını çalıştır |
 | Bir kaynak kırmızı (403) | Site bot koruması kullanıyor olabilir; Kaynaklar sekmesinden kapat |
+| Telegram / Discord hatası | Ayrıntı: [KULLANIM.md → Sorun giderme](docs/KULLANIM.md#16-sorun-giderme) |
 | `kagebot` komutu bulunamadı | Yeni bir terminal penceresi aç. macOS/Linux: `~/.local/bin/kagebot`, Windows: `%LOCALAPPDATA%\KageBot\KageBot.cmd` ile de çalışır |
 | Windows'ta "betik çalıştırma devre dışı" | Komutu `irm … \| iex` biçiminde, PowerShell'e yapıştırarak çalıştır (dosya olarak değil) |

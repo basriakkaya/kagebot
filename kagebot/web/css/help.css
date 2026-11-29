@@ -19,3 +19,6 @@
 .help-grid .box{margin-top:14px}
 .version-line{text-align:center;margin-top:22px}
 .version-line a{color:var(--acc)}
+.ai-box{margin-bottom:16px}
+.ai-prompt{margin:14px 0 0;max-height:300px;overflow:auto;background:#050505;border:1px solid var(--line2);padding:14px 16px;
+  font:500 11.5px/1.6 var(--mono);color:#cfd2d8;white-space:pre-wrap;word-break:break-word}

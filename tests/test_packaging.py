@@ -21,6 +21,7 @@ REQUIRED = (
     "kagebot/web/assets/topics/genel.jpg",
     "kagebot/web/js/views/cve.js",
     "kagebot/web/js/views/integrations.js",
+    "kagebot/data/ai_kurulum.txt",
     "scripts/install.sh",
     "scripts/install.ps1",
 )
@@ -59,3 +60,13 @@ class PackagingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DocsTests(unittest.TestCase):
+    def test_ai_prompt_matches_docs(self):
+        """Uygulamadaki 'Yapay zekâ ile kur' metni docs/AI_KURULUM.md ile aynı kalmalı."""
+        import re
+        doc = (ROOT / "docs" / "AI_KURULUM.md").read_text(encoding="utf-8")
+        block = re.search(r"```text\n(.*?)```", doc, re.S).group(1)
+        self.assertEqual(block, (ROOT / "kagebot" / "data" / "ai_kurulum.txt").read_text(encoding="utf-8"))
+

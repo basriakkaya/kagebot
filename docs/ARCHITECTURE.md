@@ -99,3 +99,20 @@ dosyasını yazar (pid, adres, port, rastgele kapatma anahtarı) ve kapanırken 
 durduğu için tarayıcıdaki bir sayfa KageBot'u kapatamaz. Sunucu yanıt vermezse süreç sonlandırılır,
 süreci olmayan eski kayıtlar kendiliğinden temizlenir. `kagebot ac` sunucuyu ayrı, konsolsuz bir süreç
 olarak başlatır (Windows: DETACHED_PROCESS, Unix: yeni oturum) ve çıktısını `kagebot.log` dosyasına yazar.
+
+## Görsel, bildirim ve CVE servisleri (3.0)
+
+- **`services/images.py`** — post kartının arka planı. Sıra: RSS görseli → kümedeki haber sayfalarının
+  `og:image` / `twitter:image` / JSON-LD görseli → yalnızca Google News bağlantısı olan haberlerde başlık
+  Bing News RSS'te aranır (başlık benzerliği ≥ 0,6), gerçek sayfanın görseli alınır → 600 px altı görseller
+  yedekte tutulup daha büyüğü aranır. Hiçbiri yoksa `/api/image` haberin etiketine göre
+  `web/assets/topics/<konu>.jpg` hazır arka planını döner (`X-Kage-Image: topic:<konu>` başlığıyla).
+- **`services/notify.py`** — Telegram Bot API ve Discord webhook istemcileri, haber/CVE biçimlendirme
+  (Telegram HTML, Discord embed), tekrar gönderim engeli (`deliveries` tablosu), senkron sonrası otomatik kural
+  (`SyncService.after_refresh` kancası) ve Telegram komutları için uzun yoklama iş parçacığı. Komutlara yalnızca
+  ayarlı sohbet kimlikleri yanıt alır.
+- **`services/cve.py`** — izleme listesindeki her terim için NVD 2.0 (`keywordSearch` + ilk taramada
+  `pubStartDate`, sonra `lastModStartDate` penceresi), sonuçlar CNA "affected" ve CPE firma/ürün bilgisiyle
+  yerelde eşleştirilir (tek kelime → firma alanı; çok kelime → firma + ürün). CISA KEV kataloğu günde bir,
+  FIRST EPSS her taramada. `cves` tablosu aynı SQLite dosyasında.
+- **Ayar dosyaları** (veri klasörü): `integrations.json` (gizli alanlar API'de maskeli), `cve_watchlist.json`.
