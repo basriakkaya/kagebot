@@ -1,10 +1,17 @@
 name: release
 
-# Sürüm etiketi (v3.2.0 gibi) gönderildiğinde: testler → paket → SHA-256 → kaynak kanıtı (Sigstore) → GitHub sürümü.
+# Sürüm yayımlandığında (GitHub arayüzünden "Publish release" ya da v* etiketi gönderilince):
+# testler → paket → SHA-256 → kaynak kanıtı (Sigstore) → sürüme dosyalar → 3 işletim sisteminde kurulum doğrulaması.
 # Kurulum betikleri yalnızca buradan çıkan, özeti doğrulanmış paketi kurar.
 on:
+  release:
+    types: [published]
   push:
     tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: write        # sürüm ve dosyalarını oluşturmak için
@@ -47,14 +54,18 @@ jobs:
             dist/install.sh
             dist/install.ps1
 
-      - name: GitHub sürümü
+      - name: GitHub sürümüne dosyaları ekle
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/kagebot.zip dist/SHA256SUMS dist/install.sh dist/install.ps1 \
-            --title "KageBot $VER" \
-            --notes "Kurulum: README → Hızlı kurulum. Paket SHA-256 ile doğrulanır; kaynak kanıtı: \`gh attestation verify kagebot.zip -R ${GITHUB_REPOSITORY}\`" \
-            --verify-tag
+          NOTES="Kurulum: README → Hızlı kurulum. Kurulum betikleri paketi SHA-256 ile doğrular.
+          Kaynak kanıtı: gh attestation verify kagebot.zip -R ${GITHUB_REPOSITORY}"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/kagebot.zip dist/SHA256SUMS dist/install.sh dist/install.ps1 --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/kagebot.zip dist/SHA256SUMS dist/install.sh dist/install.ps1 \
+              --title "KageBot $VER" --notes "$NOTES" --verify-tag
+          fi
 
   # Yayımlanan sürümü her işletim sisteminde gerçek kurulum betiğiyle kur ve doğrula
   verify-install:
