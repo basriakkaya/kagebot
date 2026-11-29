@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .. import __version__
 from ..log import log
-from .router import HttpError, Request, Router
+from .router import HttpError, RawResponse, Request, Router
 
 MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
         ".js": "text/javascript; charset=utf-8", ".json": "application/json",
@@ -70,7 +70,11 @@ def make_handler(router: Router, web_dir: Path):
                         if not isinstance(body, dict):
                             raise HttpError(400, "JSON nesnesi bekleniyor")
                 req = Request(method, u.path, dict(urllib.parse.parse_qsl(u.query)), body)
-                self._json(handler(req))
+                result = handler(req)
+                if isinstance(result, RawResponse):
+                    self._send(200, result.body, result.content_type, result.cache)
+                else:
+                    self._json(result)
             except HttpError as e:
                 self._json({"error": e.message}, e.status)
             except json.JSONDecodeError:

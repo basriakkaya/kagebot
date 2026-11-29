@@ -264,6 +264,15 @@
         <textarea id="eSum" rows="4"></textarea>
         <label>Kart teması</label>
         <div class="themes" id="themes"></div>
+        <div class="card-opts">
+          <label class="opt"><input type="checkbox" id="optClean"> Sade görünüm</label>
+          <label class="opt"><input type="checkbox" id="optPhoto"> Haber görseli arka planda</label>
+          <span class="photo-state" id="photoState"></span>
+        </div>
+        <div class="card-opts" id="optBlurRow">
+          <label class="opt" for="optBlur">Bulanıklık</label>
+          <input type="range" id="optBlur" min="0" max="100" step="1">
+        </div>
         <label for="eCap">Instagram açıklaması</label>
         <textarea id="eCap" rows="13"></textarea>
         <div class="row">

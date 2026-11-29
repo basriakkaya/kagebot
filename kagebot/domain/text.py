@@ -57,3 +57,24 @@ def tokens(title: str) -> set[str]:
             continue
         out.add(t if t.isdigit() else t[:6])
     return out
+
+
+_TAIL_RE = [
+    re.compile(r"\s*The post .{0,300}? appeared first on .{0,120}?\.?\s*$", re.I | re.S),
+    re.compile(r"\s*(\[\s*(…|\.\.\.|&hellip;)\s*\]|(Read|Continue reading|Devamını oku|Devamı)\s*(more)?\s*(→|»|\.\.\.)?)\s*$", re.I),
+    re.compile(r"\s*(More|Daha fazla)\s*→\s*$", re.I),
+]
+
+
+def tidy_summary(s: str) -> str:
+    """RSS özetlerinin sonundaki kalıp yazıları temizler: "[...]", "The post X appeared first on Y", "More →"."""
+    s = original = (s or "").strip()
+    for _ in range(3):
+        before = s
+        for rx in _TAIL_RE:
+            s = rx.sub("", s).strip()
+        if s == before:
+            break
+    if s and s != original and s[-1] not in ".!?…\"'”)":     # kestiysek yarım cümleyi belli et
+        s = s.rstrip(",;: ") + "…"
+    return s

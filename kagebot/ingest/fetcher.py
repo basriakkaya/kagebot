@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import hashlib
+import html
 import time
 from dataclasses import dataclass, field
 
 from ..domain.rules import analyze
-from ..domain.text import clean_text, parse_date
+from ..domain.text import clean_text, parse_date, tidy_summary
 from .feeds import parse_feed
 from .http import HttpClient
 
@@ -27,6 +28,11 @@ def _is_google_news(url: str) -> bool:
     return "news.google." in url
 
 
+def _clean_url(u) -> str:
+    u = html.unescape((u or "").strip())
+    return u if u.startswith(("http://", "https://")) else ""
+
+
 def normalize(entries: list[dict], src: dict, now: float | None = None) -> list[dict]:
     now = now or time.time()
     gn = _is_google_news(src["url"])
@@ -38,7 +44,7 @@ def normalize(entries: list[dict], src: dict, now: float | None = None) -> list[
             t, o = title.rsplit(" - ", 1)
             if len(o) < 60:
                 title, outlet = t.strip(), outlet or o.strip()
-        summary = "" if gn else clean_text(e.get("summary") or e.get("content") or "")
+        summary = "" if gn else tidy_summary(clean_text(e.get("summary") or e.get("content") or ""))
         if src.get("filter") and not analyze(title + " " + summary).security_hit:
             continue                                     # genel teknoloji sitesi: güvenlik dışı haberi atla
         link = (e.get("link") or e.get("guid") or "").strip()
@@ -50,6 +56,7 @@ def normalize(entries: list[dict], src: dict, now: float | None = None) -> list[
             "title": title,
             "link": link,
             "summary": summary,
+            "image": _clean_url(e.get("image")),
             "published": min(parse_date(e.get("date")) or now, now),
             "fetched": now,
         })

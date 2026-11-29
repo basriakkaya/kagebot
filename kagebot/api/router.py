@@ -12,6 +12,14 @@ class HttpError(Exception):
 
 
 @dataclass
+class RawResponse:
+    """JSON yerine ham bayt döndürmek için (ör. görsel)."""
+    body: bytes
+    content_type: str
+    cache: str = "max-age=86400"
+
+
+@dataclass
 class Request:
     method: str
     path: str

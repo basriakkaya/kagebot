@@ -91,6 +91,8 @@ Haberler, post kuyruğu, ayarlar ve kaynak listesi uygulamadan ayrı tutulur; g�
 - **Kümeleme:** aynı olayı anlatan haberler tek kartta birleşir (16 kaynağın yazdığı bir saldırı tek satır olur)
 - **Instagram potansiyeli:** tanınan marka, milyon/milyar ölçeği, operasyon/gözaltı, Türkiye bağlantısı
 - **Post oluşturucu:** 1080×1350 / 1080×1080 / 1080×1920 kart, 6 tema, hazır açıklama + hashtag, PNG indir
+  - **Sade görünüm:** tekrar eden marka/etiket/slogan yok; uzun başlık otomatik başlık + alt başlığa bölünür; "N kaynak doğruladı"
+  - **Haber görseli arka planda:** habere ait görsel (RSS ya da haberin sayfasındaki kapak görseli) hafif bulanık, karartılmış ve tema rengiyle tonlanmış arka plan olur; bulanıklık ayarlanabilir. Görseller haber sitelerine aittir; paylaşmadan önce kullanım hakkını göz önünde bulundur
 - **Yerel AI (isteğe bağlı):** [Ollama](https://ollama.com) kuruluysa başlık ve açıklamayı Türkçeleştirir
 - **4 görünüm:** Karanlık (parçacık logolu WebGL başlık), Konsol, Bülten, Komuta — telefon, tablet ve masaüstüne uyumlu
 

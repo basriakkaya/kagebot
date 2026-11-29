@@ -1,4 +1,9 @@
 // Instagram kartı çizici (Canvas 2D). Saf fonksiyon: DOM'a değil, verilen canvas'a çizer.
+//
+// İki düzen:
+//   sade    (varsayılan) → tekrar eden marka/etiket/slogan yok, tek etiket, "N kaynak doğruladı"
+//   klasik               → ilk sürümün dolu düzeni
+// İsteğe bağlı arka plan: habere ait fotoğraf, hafif bulanık + karartılmış + tema rengiyle tonlanmış.
 import {SKULL, upAuto, upTR} from "../core/format.js";
 
 export const CARD_THEMES = {
@@ -11,9 +16,20 @@ export const CARD_THEMES = {
 };
 export const THEME_BY_SEVERITY = {"KRİTİK": "red", "YÜKSEK": "amber", "ORTA": "cyan", "DÜŞÜK": "green"};
 
+// Sade düzende kartta gösterilmeyen etiketler: her habere uyan genel ifadeler ya da rozeti tekrar edenler
+const GENERIC_TAGS = new Set(["SALDIRI", "ZAFİYET", "KRİTİK SEVİYE", "MİLYON", "MİLYAR"]);
+
 const MONO = "'JetBrains Mono','Cascadia Code',Consolas,'Courier New',monospace";
 const HEAVY = "'Arial Black','Segoe UI Black','Helvetica Neue',Impact,sans-serif";
 const SANS = "'Segoe UI','Helvetica Neue',Arial,sans-serif";
+
+/** "Başlık. Devamı…" → ["Başlık", "Devamı…"] (ilk cümle başlık, kalanı alt başlık olur) */
+export function splitHeadline(text) {
+  const t = (text || "").trim();
+  const m = t.match(/^(.{12,}?)(?:([.!?:])|\s[-–—|]\s)\s+(.{15,})$/);
+  if (!m) return [t, ""];
+  return [m[1].trim() + (m[2] === "!" || m[2] === "?" ? m[2] : ""), m[3].trim()];
+}
 
 function wrap(ctx, text, maxW) {
   const lines = []; let line = "";
@@ -32,64 +48,131 @@ function seeded(str) {
   return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 10000) / 10000; };
 }
 
-function background(x, W, H, T, rnd, square) {
+const supportsFilter = (() => {
+  try { const c = document.createElement("canvas").getContext("2d"); c.filter = "blur(2px)"; return c.filter === "blur(2px)"; }
+  catch { return false; }
+})();
+
+/* ───────── arka plan katmanları ───────── */
+function photoLayer(x, W, H, img, T, blur) {
+  // kapla (cover) + bulanıklık kenarları boş kalmasın diye biraz taşır
+  const s = Math.max(W / img.naturalWidth, H / img.naturalHeight) * 1.08;
+  const w = img.naturalWidth * s, h = img.naturalHeight * s, dx = (W - w) / 2, dy = (H - h) / 2;
+  const px = 1 + blur * 20;
+  if (supportsFilter) {
+    x.filter = `blur(${px}px) saturate(0.85) brightness(0.9)`;
+    x.drawImage(img, dx, dy, w, h);
+    x.filter = "none";
+  } else {                                   // eski tarayıcı: küçült-büyüt ile bulanıklaştır
+    const f = 1 + Math.round(px / 2.5), off = document.createElement("canvas");
+    off.width = Math.ceil(W / f); off.height = Math.ceil(H / f);
+    off.getContext("2d").drawImage(img, dx / f, dy / f, w / f, h / f);
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+    x.drawImage(off, 0, 0, W, H);
+  }
+  // okunabilirlik: genel karartma + üst/alt ve sol taraf gradyanları
+  x.fillStyle = "rgba(0,0,0,.22)"; x.fillRect(0, 0, W, H);
+  let g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "rgba(0,0,0,.72)"); g.addColorStop(.22, "rgba(0,0,0,.12)");
+  g.addColorStop(.62, "rgba(0,0,0,.30)"); g.addColorStop(1, "rgba(0,0,0,.9)");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  g = x.createLinearGradient(0, 0, W, 0);
+  g.addColorStop(0, "rgba(0,0,0,.45)"); g.addColorStop(.75, "rgba(0,0,0,0)");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // tema rengiyle hafif tonlama (fotoğraf temanın parçası gibi dursun)
+  x.save(); x.globalCompositeOperation = "soft-light"; x.globalAlpha = .3; x.fillStyle = T.a; x.fillRect(0, 0, W, H); x.restore();
+}
+
+function baseLayer(x, W, H, T, rnd, square, {photo, clean}) {
   x.fillStyle = "#040405"; x.fillRect(0, 0, W, H);
-  const g = x.createRadialGradient(W * .85, H * .1, 10, W * .85, H * .1, W * .9);
-  g.addColorStop(0, T.a + "33"); g.addColorStop(1, "transparent"); x.fillStyle = g; x.fillRect(0, 0, W, H);
-  x.strokeStyle = "rgba(255,255,255,.035)"; x.lineWidth = 1;
+  if (photo) photoLayer(x, W, H, photo.img, T, photo.blur);
+  else {
+    const g = x.createRadialGradient(W * .85, H * .1, 10, W * .85, H * .1, W * .9);
+    g.addColorStop(0, T.a + "33"); g.addColorStop(1, "transparent"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  }
+  x.strokeStyle = photo ? "rgba(255,255,255,.025)" : "rgba(255,255,255,.035)"; x.lineWidth = 1;
   for (let i = 0; i < W; i += 54) { x.beginPath(); x.moveTo(i + .5, 0); x.lineTo(i + .5, H); x.stroke(); }
   for (let i = 0; i < H; i += 54) { x.beginPath(); x.moveTo(0, i + .5); x.lineTo(W, i + .5); x.stroke(); }
-  for (let i = 0; i < 1600; i++) { x.fillStyle = `rgba(255,255,255,${rnd() * .05})`; x.fillRect(rnd() * W, rnd() * H, 2, 2); }
-  x.save(); x.globalAlpha = .07; x.fillStyle = T.a; x.font = `bold 34px ${MONO}`; x.textAlign = "center";
-  SKULL.forEach((l, i) => x.fillText(l.replace(/@/g, " "), W * .72, H - 520 + i * 36 - (square ? 40 : 0)));
-  x.restore();
-  for (let i = 0; i < 6; i++) { x.fillStyle = T.a + (rnd() < .5 ? "22" : "11"); x.fillRect(rnd() * W * .6, rnd() * H, 80 + rnd() * 380, 2 + rnd() * 6); }
+  if (!photo) {
+    for (let i = 0; i < 1600; i++) { x.fillStyle = `rgba(255,255,255,${rnd() * .05})`; x.fillRect(rnd() * W, rnd() * H, 2, 2); }
+    x.save(); x.globalAlpha = .07; x.fillStyle = T.a; x.font = `bold 34px ${MONO}`; x.textAlign = "center";
+    SKULL.forEach((l, i) => x.fillText(l.replace(/@/g, " "), W * .72, H - 520 + i * 36 - (square ? 40 : 0)));
+    x.restore();
+  }
+  // glitch şeritleri: klasikte 6, sadede alt bölgede 2, fotoğraflıda yok
+  const strips = photo ? 0 : clean ? 2 : 6;
+  for (let i = 0; i < strips; i++) {
+    const yy = clean ? H * (.7 + rnd() * .15) : rnd() * H;
+    x.fillStyle = T.a + (rnd() < .5 ? "22" : "11"); x.fillRect(rnd() * W * .6, yy, 80 + rnd() * 380, 2 + rnd() * 4);
+  }
   x.strokeStyle = T.a; x.lineWidth = 6; const L = 70, m = 28;
   [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([cx, cy, dx, dy]) => {
     x.beginPath(); x.moveTo(cx, cy + dy * L); x.lineTo(cx, cy); x.lineTo(cx + dx * L, cy); x.stroke(); });
   x.fillStyle = "rgba(0,0,0,.18)"; for (let i = 0; i < H; i += 4) x.fillRect(0, i, W, 1);
 }
 
-/**
- * @param canvas  hedef canvas (1080×1350 | 1080×1080 | 1080×1920)
- * @param item    haber kaydı
- * @param opts    {headline, summary, theme, brand}
- */
-export function drawCard(canvas, item, {headline, summary, theme, brand}) {
-  const x = canvas.getContext("2d"), W = canvas.width, H = canvas.height, T = CARD_THEMES[theme] || CARD_THEMES.red;
-  const P = 72, rnd = seeded(item.id), story = H > 1500, square = H < 1200;
-  background(x, W, H, T, rnd, square);
-
-  // üst bar
-  let y = (story ? 230 : P) + 30;
-  const brandUp = upTR((brand || "@kagehaber").replace(/^@/, ""));
-  x.textBaseline = "alphabetic"; x.textAlign = "left";
-  x.font = `800 36px ${MONO}`; x.fillStyle = T.a; x.fillText("☠ " + brandUp, P, y + 10);
-  const bw = x.measureText("☠ " + brandUp).width;
-  x.font = `500 24px ${MONO}`; x.fillStyle = "#777"; x.fillText("// SİBER BÜLTEN", P + bw + 18, y + 8);
-  const ds = new Date(item.published * 1000).toLocaleDateString("tr-TR", {day: "2-digit", month: "long", year: "numeric"});
-  x.textAlign = "right"; x.fillStyle = "#888"; x.fillText(upTR(ds), W - P, y + 8); x.textAlign = "left";
-  y += 40; x.fillStyle = T.a + "66"; x.fillRect(P, y, W - 2 * P, 2);
-  x.fillStyle = T.a; x.fillRect(P, y - 1, 120, 4);
-
-  // önem rozeti + etiketler
-  y += 62;
+/* ───────── parçalar ───────── */
+function badge(x, item, T, X, y) {
   const sevTxt = (item.severity === "KRİTİK" ? "⚠ " : "") + item.severity;
   x.font = `900 30px ${MONO}`;
   const sw = x.measureText(sevTxt).width + 36;
-  x.fillStyle = T.a; x.fillRect(P, y - 36, sw, 52);
-  x.fillStyle = "#000"; x.fillText(sevTxt, P + 18, y);
-  let tx = P + sw + 16;
+  x.fillStyle = T.a; x.fillRect(X, y - 36, sw, 52);
+  x.fillStyle = "#000"; x.fillText(sevTxt, X + 18, y);
+  return sw;
+}
+
+function tags(x, list, T, X, y, maxX) {
   x.font = `600 24px ${MONO}`;
-  const tags = [...(item.tr ? ["TÜRKİYE"] : []), ...item.labels.filter(l => !["MİLYON", "MİLYAR"].includes(l))].slice(0, 3);
-  for (const t of tags) {
+  for (const t of list) {
     const s = "#" + t.replace(/\s+/g, ""), w = x.measureText(s).width + 24;
-    if (tx + w > W - P) break;
-    x.strokeStyle = T.a + "aa"; x.lineWidth = 2; x.strokeRect(tx, y - 33, w, 46);
-    x.fillStyle = T.b; x.fillText(s, tx + 12, y - 2); tx += w + 10;
+    if (X + w > maxX) break;
+    x.strokeStyle = T.a + "aa"; x.lineWidth = 2; x.strokeRect(X, y - 33, w, 46);
+    x.fillStyle = T.b; x.fillText(s, X + 12, y - 2); X += w + 10;
+  }
+}
+
+function sourceLine(item, clean) {
+  const n = item.sources.length;
+  if (clean) return n >= 3 ? `${n} KAYNAK DOĞRULADI` : n === 2 ? `KAYNAK: ${item.sources.join(" · ")}` : `KAYNAK: ${item.sources[0]}`;
+  return "KAYNAK: " + item.sources.slice(0, 2).join(", ") + (n > 2 ? ` +${n - 2}` : "");
+}
+
+/**
+ * @param canvas  hedef canvas (1080×1350 | 1080×1080 | 1080×1920)
+ * @param item    haber kaydı
+ * @param opts    {headline, summary, theme, brand, clean=true, photo: {img, blur 0..1} | null}
+ */
+export function drawCard(canvas, item, {headline, summary, theme, brand, clean = true, photo = null}) {
+  const x = canvas.getContext("2d"), W = canvas.width, H = canvas.height, T = CARD_THEMES[theme] || CARD_THEMES.red;
+  const P = 72, rnd = seeded(item.id), story = H > 1500, square = H < 1200;
+  baseLayer(x, W, H, T, rnd, square, {photo, clean});
+  x.textBaseline = "alphabetic"; x.textAlign = "left";
+
+  const brandUp = upTR((brand || "@kagehaber").replace(/^@/, ""));
+  const ds = upTR(new Date(item.published * 1000).toLocaleDateString("tr-TR", {day: "2-digit", month: "long", year: "numeric"}));
+  let y = (story ? 230 : P) + 30;
+
+  if (clean) {
+    // tek satır: önem rozeti + en fazla 1 anlamlı etiket · sağda tarih
+    const sw = badge(x, item, T, P, y + 26);
+    const tagList = [...(item.tr ? ["TÜRKİYE"] : []), ...item.labels.filter(l => !GENERIC_TAGS.has(l))].slice(0, 1);
+    tags(x, tagList, T, P + sw + 16, y + 26, W - P - 260);
+    x.font = `500 24px ${MONO}`; x.fillStyle = photo ? "#aaa" : "#888"; x.textAlign = "right";
+    x.fillText(ds, W - P, y + 18); x.textAlign = "left";
+    y += 76; x.fillStyle = T.a + "55"; x.fillRect(P, y, W - 2 * P, 2);
+  } else {
+    x.font = `800 36px ${MONO}`; x.fillStyle = T.a; x.fillText("☠ " + brandUp, P, y + 10);
+    const bw = x.measureText("☠ " + brandUp).width;
+    x.font = `500 24px ${MONO}`; x.fillStyle = "#777"; x.fillText("// SİBER BÜLTEN", P + bw + 18, y + 8);
+    x.textAlign = "right"; x.fillStyle = "#888"; x.fillText(ds, W - P, y + 8); x.textAlign = "left";
+    y += 40; x.fillStyle = T.a + "66"; x.fillRect(P, y, W - 2 * P, 2);
+    x.fillStyle = T.a; x.fillRect(P, y - 1, 120, 4);
+    y += 62;
+    const sw = badge(x, item, T, P, y);
+    tags(x, [...(item.tr ? ["TÜRKİYE"] : []), ...item.labels.filter(l => !["MİLYON", "MİLYAR"].includes(l))].slice(0, 3), T, P + sw + 16, y, W - P);
   }
 
-  // başlık + özet bloğu (otomatik boyut, boş alanda dikey ortalanır)
+  // başlık + alt başlık (otomatik boyut, boş alanda dikey ortalanır)
   y += 46;
   const footTop = H - (story ? 340 : 210);
   const head = upAuto((headline || "").trim() || item.title);
@@ -103,30 +186,33 @@ export function drawCard(canvas, item, {headline, summary, theme, brand}) {
   x.font = `400 ${sfs}px ${SANS}`;
   let sl = sum ? wrap(x, sum, W - 2 * P - 34) : [];
   const headH = lines.length * lh;
-  const fit = Math.max(0, Math.floor((footTop - y - headH - 46) / slh));
-  if (sl.length > fit) { sl = sl.slice(0, fit); if (sl.length) sl[sl.length - 1] = sl[sl.length - 1].replace(/\s+\S*$/, "") + "…"; }
+  const maxSub = clean ? (square ? 2 : 3) : 99;
+  const fit = Math.min(maxSub, Math.max(0, Math.floor((footTop - y - headH - 46) / slh)));
+  if (sl.length > fit) { sl = sl.slice(0, fit); if (sl.length) sl[sl.length - 1] = sl[sl.length - 1].replace(/[\s,;:]+\S*$/, "") + "…"; }
   const blockH = headH + (sl.length ? 46 + sl.length * slh : 0);
-  y += Math.max(0, (footTop - y - blockH) * 0.42) + fs * .82;
+  y += Math.max(0, (footTop - y - blockH) * (clean ? 0.5 : 0.42)) + fs * .82;
   x.font = `900 ${fs}px ${HEAVY}`;
   x.fillStyle = T.a; x.fillRect(P, y - fs * .82, 10, headH - fs * .18);
+  if (photo) { x.shadowColor = "rgba(0,0,0,.85)"; x.shadowBlur = 26; }
   lines.forEach((l, i) => {
-    x.fillStyle = T.a + "55"; x.fillText(l, P + 34 + 3, y + i * lh + 2);   // kromatik kayma
+    if (!photo) { x.fillStyle = T.a + "55"; x.fillText(l, P + 34 + 3, y + i * lh + 2); }   // kromatik kayma
     x.fillStyle = "#fff"; x.fillText(l, P + 34, y + i * lh);
   });
   y += headH + 20;
-  x.font = `400 ${sfs}px ${SANS}`; x.fillStyle = "#c4c4c8";
+  x.font = `400 ${sfs}px ${SANS}`; x.fillStyle = photo ? "#d8d8dc" : "#c4c4c8";
   sl.forEach((l, i) => x.fillText(l, P + 34, y + 20 + i * slh));
+  x.shadowBlur = 0; x.shadowColor = "transparent";
 
   // alt bilgi
   const fy = H - (story ? 300 : 150);
   x.fillStyle = "#ffffff22"; x.fillRect(P, fy - 40, W - 2 * P, 2);
-  x.font = `500 24px ${MONO}`; x.fillStyle = "#8a8a90";
-  const src = "KAYNAK: " + item.sources.slice(0, 2).join(", ") + (item.sources.length > 2 ? ` +${item.sources.length - 2}` : "");
-  x.fillText(src.length > 52 ? src.slice(0, 51) + "…" : src, P, fy + 6);
-  if (item.cves.length) { x.fillStyle = T.b; x.fillText(item.cves.slice(0, 2).join("  "), P, fy + 44); }
+  x.font = `600 24px ${MONO}`; x.fillStyle = photo ? "#b5b5bb" : "#8a8a90";
+  const src = sourceLine(item, clean);
+  x.fillText(src.length > 46 ? src.slice(0, 45) + "…" : src, P, fy + (clean ? 18 : 6));
+  if (item.cves.length) { x.fillStyle = T.b; x.font = `500 24px ${MONO}`; x.fillText(item.cves.slice(0, 2).join("  "), P, fy + (clean ? 54 : 44)); }
   x.textAlign = "right"; x.font = `900 46px ${MONO}`; x.fillStyle = T.a;
-  x.fillText("@" + brandUp.toLocaleLowerCase("tr-TR"), W - P, fy + 18);
-  x.font = `500 22px ${MONO}`; x.fillStyle = "#777"; x.fillText("TAKİP ET › BİLGİDE KAL", W - P, fy + 54);
+  x.fillText("@" + brandUp.toLocaleLowerCase("tr-TR"), W - P, fy + (clean ? 30 : 18));
+  if (!clean) { x.font = `500 22px ${MONO}`; x.fillStyle = "#777"; x.fillText("TAKİP ET › BİLGİDE KAL", W - P, fy + 54); }
   x.textAlign = "left";
 }
 

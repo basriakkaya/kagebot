@@ -60,13 +60,15 @@ class Paths:
     db: Path
     settings: Path
     sources: Path
+    images: Path
 
     @classmethod
     def at(cls, home: Path | None = None) -> "Paths":
         home = Path(home) if home else default_home()
         home.mkdir(parents=True, exist_ok=True)
+        (home / "images").mkdir(exist_ok=True)
         return cls(home=home, db=home / "kagebot.db", settings=home / "settings.json",
-                   sources=home / "sources.json")
+                   sources=home / "sources.json", images=home / "images")
 
 
 # ───────────────────────── JSON dosya deposu ─────────────────────────

@@ -39,7 +39,8 @@ class HttpClient:
         self.timeout, self.tries, self.backoff = timeout, tries, backoff
         self.ctx = _ssl_context()
 
-    def get(self, url: str, accept: str = "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8") -> bytes:
+    def get(self, url: str, accept: str = "application/rss+xml, application/atom+xml, application/xml;q=0.9, */*;q=0.8",
+            max_bytes: int = 20 * 1024 * 1024) -> bytes:
         last = None
         for attempt in range(self.tries):
             try:
@@ -47,7 +48,10 @@ class HttpClient:
                     "User-Agent": USER_AGENT, "Accept": accept,
                     "Accept-Language": "tr-TR,tr;q=0.9,en;q=0.8"})
                 with urllib.request.urlopen(req, timeout=self.timeout, context=self.ctx) as r:
-                    return r.read()
+                    data = r.read(max_bytes + 1)
+                    if len(data) > max_bytes:
+                        raise ValueError(f"yanıt çok büyük (> {max_bytes // 1024} KB)")
+                    return data
             except urllib.error.HTTPError as e:
                 if e.code < 500:          # 4xx: tekrar denemenin anlamı yok
                     raise
@@ -67,3 +71,24 @@ class HttpClient:
     def get_json(self, url: str, timeout: float = 5) -> dict:
         with urllib.request.urlopen(url, timeout=timeout) as r:
             return json.loads(r.read())
+
+
+def is_public_http_url(url: str) -> bool:
+    """Yalnızca dış dünyadaki http(s) adreslerine izin ver (yerel ağ / localhost'a istek atma)."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+    try:
+        u = urlparse(url)
+        if u.scheme not in ("http", "https") or not u.hostname:
+            return False
+        host = u.hostname
+        if host in ("localhost",) or host.endswith(".local"):
+            return False
+        for info in socket.getaddrinfo(host, None):
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except Exception:
+        return False

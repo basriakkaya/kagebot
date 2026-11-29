@@ -5,7 +5,7 @@ import time
 
 from .. import __version__
 from ..storage.repository import STATUSES
-from .router import HttpError, Request, Router
+from .router import HttpError, RawResponse, Request, Router
 
 SORTS = {
     "ig": lambda d: (-d["ig"], -d["score"]),
@@ -53,6 +53,18 @@ def build_router(app) -> Router:
     @r.get("/api/info")
     def info(req: Request):
         return {"version": __version__, "data_dir": str(app.paths.home), "platform": app.platform}
+
+    @r.get("/api/image")
+    def image(req: Request):
+        """Post kartı arka planı için haberin görseli (aynı kaynaktan; canvas dışa aktarılabilsin)."""
+        it = app.ranking.find(str(req.query.get("id")))
+        if not it:
+            raise HttpError(404, "haber bulunamadı")
+        got = app.images.get(it)
+        if not got:
+            raise HttpError(404, "bu haber için görsel bulunamadı")
+        app.state.bump()                     # bulunan görsel adresi kayda geçti
+        return RawResponse(got[0], got[1])
 
     # ── yazma ──
     @r.post("/api/refresh")

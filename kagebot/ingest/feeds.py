@@ -5,6 +5,7 @@ import re
 import xml.etree.ElementTree as ET
 
 _BAD_AMP = re.compile(rb"&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)")
+_IMG_RE = re.compile(r"""<img[^>]+src=["']([^"'>]+)["']""", re.I)
 
 
 def _local(tag) -> str:
@@ -47,7 +48,7 @@ def parse_feed(raw: bytes) -> list[dict]:
                     d["link"] = txt
             elif n in ("description", "summary"):
                 d.setdefault("summary", txt)
-            elif n in ("encoded", "content"):
+            elif n in ("encoded", "content") and not c.get("url"):
                 d.setdefault("content", txt)
             elif n in ("pubdate", "published", "issued"):
                 d["date"] = txt
@@ -57,6 +58,15 @@ def parse_feed(raw: bytes) -> list[dict]:
                 d["outlet"] = txt
             elif n == "guid":
                 d["guid"] = txt
+            elif n in ("content", "thumbnail") and c.get("url"):          # media:content / media:thumbnail
+                if (c.get("medium") or "image") == "image" and not (c.get("type") or "image").startswith(("video", "audio")):
+                    d.setdefault("image", c.get("url"))
+            elif n == "enclosure" and (c.get("type") or "").startswith("image") and c.get("url"):
+                d.setdefault("image", c.get("url"))
+        if "image" not in d:                                   # açıklamanın içindeki ilk <img>
+            m = _IMG_RE.search(d.get("content", "") + " " + d.get("summary", ""))
+            if m:
+                d["image"] = m.group(1)
         if d.get("title"):
             out.append(d)
     return out

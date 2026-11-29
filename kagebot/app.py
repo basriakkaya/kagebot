@@ -18,6 +18,7 @@ from .api.server import create_server
 from .config import WEB_DIR, Paths, SettingsStore, SourceStore
 from .ingest.http import HttpClient
 from .log import log
+from .services.images import ImageService
 from .services.posts import PostService
 from .services.ranking import RankingService
 from .services.state import AppState
@@ -36,6 +37,7 @@ class App:
         self.http = http or HttpClient()
         self.ranking = RankingService(self.repo, self.sources, self.state)
         self.posts = PostService(self.settings, self.http)
+        self.images = ImageService(self.repo, self.http, self.paths.images)
         self.sync = SyncService(self.repo, self.sources, self.settings, self.ranking, self.state, self.http)
         self.router = build_router(self)
 

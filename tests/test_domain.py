@@ -24,6 +24,17 @@ class TextTests(unittest.TestCase):
         self.assertIn("xiaomi", tokens("Xiaomi'den yeni tablet"))
 
 
+class TidyTests(unittest.TestCase):
+    def test_removes_feed_boilerplate(self):
+        from kagebot.domain.text import tidy_summary
+        self.assertEqual(tidy_summary("Hackers breached the platform, including the FBI. [...]"), "Hackers breached the platform, including the FBI.")
+        self.assertEqual(tidy_summary("Flight bookings … More → The post Flight Centre warns appeared first on Help Net Security."),
+                         "Flight bookings …")
+        self.assertEqual(tidy_summary("Bankaya saldırı yapıldı"), "Bankaya saldırı yapıldı")
+        self.assertEqual(tidy_summary("Saldırganlar sisteme girdi, ardından Read more"), "Saldırganlar sisteme girdi, ardından…")
+        self.assertEqual(tidy_summary(""), "")
+
+
 class RuleTests(unittest.TestCase):
     def test_labels_tr_and_en(self):
         a = analyze("Fidye yazılımı çetesi e-Devlet verilerini sızdırdı")

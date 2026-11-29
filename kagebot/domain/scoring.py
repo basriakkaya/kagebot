@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import math
 
+from .text import tidy_summary
 from .rules import LABEL_WEIGHT, SCALE_LABELS, SECURITY_LABELS, TECHNICAL_ONLY
 
 HALF_LIFE_H = 48           # önem puanı 48 saatte yarıya iner
@@ -48,7 +49,7 @@ def ig_potential(imp, labels, brands, tr, region, n_sources, ig_weight) -> int:
 def summarize(group: list[dict], region: str, now: float) -> dict:
     """Kümeyi arayüze gidecek tek bir 'olay' kaydına dönüştürür."""
     lead = group[0]
-    summary = lead["summary"] or next((x["summary"] for x in group if x["summary"]), "")
+    summary = tidy_summary(lead["summary"] or next((x["summary"] for x in group if x["summary"]), ""))
     sources: list[str] = []
     for x in group:
         name = x["outlet"] or x["source"]
@@ -72,4 +73,5 @@ def summarize(group: list[dict], region: str, now: float) -> dict:
         "labels": labels, "brands": brands, "cves": cves, "tr": tr,
         "score": imp, "ig": ig, "severity": severity(imp), "status": status,
         "post": json.loads(lead["post_json"]) if lead.get("post_json") else None,
+        "image": next((x.get("image") for x in group if x.get("image")), ""),
     }
