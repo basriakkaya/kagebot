@@ -90,12 +90,19 @@ def make_handler(router: Router, web_dir: Path):
             ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
             return ctype in ("", "application/json")
 
+        def _reject(self, status: int, body: bytes, ctype: str):
+            """İsteği okumadan reddet: gövde bağlantıda kalırsa aynı bağlantıdaki sonraki istek bozulur,
+            bu yüzden bağlantı kapatılır."""
+            self.close_connection = True
+            self._send(status, body, ctype, extra={"Connection": "close"})
+
         def _dispatch(self, method: str):
             if not self._host_ok():
-                return self._send(421, "geçersiz Host başlığı".encode(), "text/plain; charset=utf-8")
+                return self._reject(421, "geçersiz Host başlığı".encode(), "text/plain; charset=utf-8")
             u = urllib.parse.urlparse(self.path)
             if method == "POST" and not self._origin_ok():
-                return self._json({"error": "izin verilmeyen istek (yalnızca KageBot arayüzünden)"}, 403)
+                return self._reject(403, json.dumps({"error": "izin verilmeyen istek (yalnızca KageBot arayüzünden)"},
+                                                    ensure_ascii=False).encode(), "application/json; charset=utf-8")
             if not u.path.startswith("/api/"):
                 if method in ("GET", "HEAD"):
                     return self._static(u.path)
@@ -108,6 +115,7 @@ def make_handler(router: Router, web_dir: Path):
                 if method == "POST":
                     n = int(self.headers.get("Content-Length") or 0)
                     if n > MAX_BODY:
+                        self.close_connection = True          # okunmayan gövde bağlantıda kalmasın
                         raise HttpError(413, "istek çok büyük")
                     if n:
                         body = json.loads(self.rfile.read(n).decode("utf-8"))

@@ -135,6 +135,27 @@ class ApiTests(unittest.TestCase):
         code, _ = self.call("/api/settings", {"refresh_minutes": 20}, {"Origin": self.base, "Sec-Fetch-Site": "same-origin"})
         self.assertEqual(code, 200)
 
+    def test_rejected_request_does_not_poison_keepalive_connection(self):
+        """Reddedilen POST'un okunmayan gövdesi aynı bağlantıdaki sonraki isteği bozmamalı."""
+        import http.client
+        port = int(self.base.rsplit(":", 1)[1])
+        con = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        con.request("POST", "/api/settings", body="{}", headers={"Content-Type": "application/json"})
+        r1 = con.getresponse(); r1.read()
+        self.assertEqual(r1.status, 403)
+        con.close()
+        con = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        con.request("POST", "/api/settings", body="{}", headers={"Content-Type": "application/json"})
+        con.getresponse().read()
+        try:                                      # sunucu bağlantıyı kapattıysa istemci yeniden bağlanır
+            con.request("GET", "/api/settings")
+            r2 = con.getresponse()
+        except (http.client.HTTPException, ConnectionError):
+            con.close(); con = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            con.request("GET", "/api/settings"); r2 = con.getresponse()
+        self.assertEqual(r2.status, 200)
+        con.close()
+
     def test_dns_rebinding_host_check(self):
         for path in ("/", "/api/news?region=world"):
             req = urllib.request.Request(self.base + path, headers={"Host": "evil.example:1337"})

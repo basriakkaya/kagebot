@@ -127,7 +127,7 @@ kagebot/
 └── app.py       composition root
 ```
 
-76 tests (unit + end-to-end against a real server), CI on macOS / Windows / Linux × Python 3.9 / 3.13.
+77 tests (unit + end-to-end against a real server), CI on macOS / Windows / Linux × Python 3.9 / 3.13.
 
 ## Contributing
 
