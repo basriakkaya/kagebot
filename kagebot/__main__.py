@@ -80,6 +80,11 @@ def main(argv=None) -> None:
 
     setup_console()
     args = parse_args(argv)
+    import os
+    if os.environ.get("KAGEBOT_TRACE"):  # tanılama: takılırsa yığın dökümü
+        import faulthandler
+        faulthandler.dump_traceback_later(int(os.environ["KAGEBOT_TRACE"]), repeat=True)
+        print("trace: başlangıç", args, flush=True)
     if args.check:
         sys.exit(self_check())
     if args.komut:

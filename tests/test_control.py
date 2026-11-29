@@ -36,6 +36,7 @@ class ControlTests(unittest.TestCase):
         self.port = free_port()
         # testte gerçek kaynaklara bağlanılmasın
         Path(self.home, "sources.json").write_text("[]", encoding="utf-8")
+        os.environ["KAGEBOT_TRACE"] = "6"
 
     def tearDown(self):
         quiet(control.cmd_stop, self.paths, quiet=True)
