@@ -1,0 +1,97 @@
+// Post oluşturucu penceresi: taslak al, düzenle, PNG indir, açıklamayı kopyala, paylaşıldı işaretle
+import {api} from "../core/api.js";
+import {emit} from "../core/bus.js";
+import {$, $$, esc} from "../core/dom.js";
+import {S} from "../core/store.js";
+import {toast} from "../ui/toast.js";
+import {CARD_THEMES, THEME_BY_SEVERITY, cardFileName, drawCard} from "./card.js";
+
+const E = {cur: null, post: null, theme: "red"};
+
+function draw() {
+  if (!E.cur) return;
+  drawCard($("#cardCanvas"), E.cur, {headline: $("#eHead").value, summary: $("#eSum").value, theme: E.theme, brand: S.settings.brand});
+}
+
+function setTheme(t) {
+  E.theme = t;
+  $$("#themes .sw").forEach(x => x.classList.toggle("on", x.dataset.t === t));
+}
+
+const current = () => ({headline: $("#eHead").value, summary: $("#eSum").value, caption: $("#eCap").value, theme: E.theme, ai: !!E.post?.ai});
+
+export async function openPost(item, opts = {}) {
+  E.cur = item;
+  if (!opts.keepTheme) setTheme(item.post?.theme || THEME_BY_SEVERITY[item.severity] || "red");
+  try {
+    if (!S.settings.brand) S.settings = await api("/api/settings");
+    E.post = (await api("/api/post", {id: item.id, ai: !!opts.ai, regen: !!opts.regen})).post;
+  } catch (e) { return toast(e.message, true); }
+  $("#eHead").value = E.post.headline;
+  $("#eSum").value = E.post.summary;
+  $("#eCap").value = E.post.caption;
+  $("#aiBadge").innerHTML = E.post.ai ? '<span class="tag draft">AI taslağı</span>' : "";
+  $("#aiBtn").hidden = !S.settings.ollama_enabled;
+  $("#mLinks").innerHTML = "Kaynaklar: " + item.links.map(l => `<a href="${esc(l.u)}" target="_blank" rel="noopener noreferrer">${esc(l.s)}</a>`).join("");
+  $("#modal").classList.add("on");
+  document.body.style.overflow = "hidden";
+  draw();
+}
+
+export function closePost() {
+  $("#modal").classList.remove("on");
+  document.body.style.overflow = "";
+}
+export const isPostOpen = () => $("#modal").classList.contains("on");
+
+async function copyCaption() {
+  try { await navigator.clipboard.writeText($("#eCap").value); }
+  catch { $("#eCap").select(); document.execCommand("copy"); }
+  toast("Açıklama panoya kopyalandı");
+}
+
+function downloadPng() {
+  $("#cardCanvas").toBlob(b => {
+    const a = Object.assign(document.createElement("a"), {href: URL.createObjectURL(b), download: cardFileName(E.cur)});
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, "image/png");
+  toast("PNG indiriliyor");
+}
+
+export function initEditor() {
+  $("#themes").innerHTML = Object.entries(CARD_THEMES).map(([k, t]) =>
+    `<button class="sw" data-t="${k}" title="${t.name}" aria-label="${t.name}" style="background:${t.a};color:${t.a}"></button>`).join("");
+  $("#themes").addEventListener("click", e => { const s = e.target.closest(".sw"); if (s) { setTheme(s.dataset.t); draw(); } });
+  $("#mClose").addEventListener("click", closePost);
+  $("#modal").addEventListener("mousedown", e => { if (e.target.id === "modal") closePost(); });
+  $("#eHead").addEventListener("input", draw);
+  $("#eSum").addEventListener("input", draw);
+  $("#fmt").addEventListener("change", () => {
+    const h = +$("#fmt").value;
+    $("#cardCanvas").height = h;
+    $("#dlPng").textContent = `PNG indir · 1080×${h}`;
+    draw();
+  });
+  $("#aiBtn").addEventListener("click", async () => {
+    const b = $("#aiBtn");
+    b.disabled = true; b.textContent = "Yerel AI çalışıyor…";
+    try { await openPost(E.cur, {ai: true, keepTheme: true}); toast("AI taslağı hazır. Paylaşmadan önce kontrol et."); }
+    finally { b.disabled = false; b.textContent = "Yerel AI ile Türkçeleştir"; }
+  });
+  $("#regenBtn").addEventListener("click", () => openPost(E.cur, {regen: true, keepTheme: true}));
+  $("#copyCap").addEventListener("click", copyCaption);
+  $("#dlPng").addEventListener("click", downloadPng);
+  $("#saveDraft").addEventListener("click", async () => {
+    await api("/api/post-save", {id: E.cur.id, post: current()});
+    toast("Taslak kaydedildi");
+    emit("data:changed");
+  });
+  $("#markPosted").addEventListener("click", async () => {
+    await api("/api/post-save", {id: E.cur.id, post: current()});
+    await api("/api/status-set", {ids: E.cur.ids, status: "posted"});
+    toast("Paylaşıldı olarak işaretlendi");
+    closePost();
+    emit("data:changed");
+  });
+}

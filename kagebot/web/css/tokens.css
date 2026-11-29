@@ -1,0 +1,28 @@
+/* KageBot · tasarım değişkenleri ve görünüm temaları */
+/* ═══════════ KAGEBOT · 3 görünüm: konsol / bulten / komuta ═══════════ */
+:root{
+  --sans:"Inter","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Code","SF Mono",Consolas,"Courier New",monospace;
+  --serif:Georgia,"Times New Roman",Cambria,serif;
+}
+/* KONSOL — SOC / analiz konsolu */
+[data-ui=konsol]{
+  --bg:#0b0d10; --panel:#11141a; --panel2:#161a21; --line:#1e232c; --line2:#2a303b;
+  --txt:#d9dde4; --dim:#808a99; --dim2:#4b5361; --acc:#4c8dff; --acc-ink:#fff;
+  --crit:#e5484d; --high:#f0a020; --med:#3aa0d8; --low:#6b7280;
+  --ui:var(--sans); --head:var(--sans); --r:6px;
+}
+/* BÜLTEN — gazete / editoryal */
+[data-ui=bulten]{
+  --bg:#0b0b0b; --panel:#101010; --panel2:#151515; --line:#232323; --line2:#333;
+  --txt:#ededeb; --dim:#8c8c88; --dim2:#555; --acc:#e10600; --acc-ink:#fff;
+  --crit:#e10600; --high:#e8a317; --med:#5a9bd5; --low:#777;
+  --ui:var(--sans); --head:var(--serif); --r:0px;
+}
+/* KOMUTA — sade siyah terminal */
+[data-ui=komuta]{
+  --bg:#000; --panel:#060606; --panel2:#0b0b0b; --line:#191919; --line2:#2a2a2a;
+  --txt:#d2d2d2; --dim:#6c6c6c; --dim2:#3a3a3a; --acc:#ff2a3d; --acc-ink:#000;
+  --crit:#ff2a3d; --high:#ffb000; --med:#21c7d9; --low:#777;
+  --ui:var(--mono); --head:var(--mono); --r:0px;
+}

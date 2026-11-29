@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>KageBot · Siber Güvenlik Haber Takibi</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23000'/><text x='50' y='72' font-size='64' text-anchor='middle' fill='%23ff2a3d' font-family='Arial' font-weight='900'>K</text></svg>">
+<link rel="stylesheet" href="/css/tokens.css">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/layout.css">
+<link rel="stylesheet" href="/css/news.css">
+<link rel="stylesheet" href="/css/modal.css">
+<link rel="stylesheet" href="/css/help.css">
+<link rel="stylesheet" href="/css/karanlik.css">
+<link rel="stylesheet" href="/css/responsive.css">
+<!-- görünüm, ilk boyamadan önce uygulanır (yanıp sönmeyi önler) -->
+<script>try{document.documentElement.dataset.ui=localStorage.getItem("kage_ui")||"karanlik"}catch(e){document.documentElement.dataset.ui="karanlik"}</script>
+</head>
+<body>
+<div class="fx-grain"></div><div class="fx-scan"></div><div class="fx-spot"></div>
+<div class="app">
+  <header class="top">
+    <canvas id="fxGrid" aria-hidden="true"></canvas>
+    <div class="pstage" id="pstage" aria-label="KageBot logosu (parçacık animasyonu)">
+      <canvas id="pcanvas"></canvas>
+      <img class="pfallback" id="pfallback" src="/assets/logos/full1.png" alt="KAGEBOT">
+      <div class="phint">Tıkla · sürükle</div>
+    </div>
+    <div class="logo">
+      <div class="skull" id="skull" aria-hidden="true"></div>
+      <div class="mark">K</div>
+    </div>
+    <div class="brand">
+      <h1>KAGEBOT</h1>
+      <div class="sub">Siber güvenlik haber takibi <span class="sep">·</span> Dünya ve Türkiye <span class="sep">·</span> <span id="today"></span></div>
+    </div>
+    <div class="threat" id="threat">
+      <div class="threat-lbl">Tehdit seviyesi</div>
+      <div class="threat-row"><span data-l="5">5</span><span data-l="4">4</span><span data-l="3">3</span><span data-l="2">2</span><span data-l="1">1</span></div>
+      <div class="threat-txt" id="threatTxt">Hesaplanıyor</div>
+    </div>
+    <div class="pipe" id="pipe">
+      <div class="pipe-head"><span id="pPhase">Beklemede</span><span id="pCount"></span></div>
+      <div class="pipe-bar"><i id="pBar"></i></div>
+      <div class="pipe-log" id="pLog" aria-live="polite"></div>
+    </div>
+    <div class="kpis">
+      <div class="kpi crit"><span>Kritik · 24s</span><b id="kKrit">–</b></div>
+      <div class="kpi high"><span>Yüksek · 24s</span><b id="kHigh">–</b></div>
+      <div class="kpi"><span>Post kuyruğu</span><b id="kQueue">–</b></div>
+      <div class="kpi"><span>Kaynak durumu</span><b id="hSrc">–</b></div>
+    </div>
+    <div class="status">
+      <div class="st-line"><span><span class="dot" id="hDot"></span><span id="hState">Bağlanıyor</span></span></div>
+      <div class="st-line"><span>Son senkron</span><b id="hLast">–</b></div>
+      <div class="st-line"><span>Sonraki senkron</span><b id="hNext">–</b></div>
+      <button class="btn primary" id="syncBtn">Şimdi senkronla</button>
+    </div>
+  </header>
+
+  <div class="ticker"><div class="lbl">Son 24 saat</div><div class="tick-wrap"><div class="track" id="ticker"><span>Veri bekleniyor</span></div></div></div>
+
+  <nav class="tabs" id="nav" aria-label="Bölümler">
+    <button data-tab="world" class="on"><span class="n">01</span><span class="t">Dünya</span></button>
+    <button data-tab="tr"><span class="n">02</span><span class="t">Türkiye</span></button>
+    <button data-tab="queue"><span class="n">03</span><span class="t">Post kuyruğu</span><span class="c" id="qCount"></span></button>
+    <button data-tab="posted"><span class="n">04</span><span class="t">Paylaşılanlar</span></button>
+    <button data-tab="sources"><span class="n">05</span><span class="t">Kaynaklar</span></button>
+    <button data-tab="settings"><span class="n">06</span><span class="t">Ayarlar</span></button>
+    <button data-tab="help"><span class="n">07</span><span class="t">Kurulum</span></button>
+    <div class="ui-switch" id="uiSwitch" title="Görünüm">
+      <button data-ui="karanlik">Karanlık</button><button data-ui="konsol">Konsol</button><button data-ui="bulten">Bülten</button><button data-ui="komuta">Komuta</button>
+    </div>
+  </nav>
+
+  <!-- ─────────── haber listeleri ─────────── -->
+  <section class="view" id="newsView">
+    <div class="toolbar">
+      <div class="search"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-3.5-3.5" stroke="currentColor" stroke-width="2"/></svg>
+        <input id="q" type="search" placeholder="Ara: başlık, kaynak, marka, CVE" autocomplete="off" aria-label="Haberlerde ara"></div>
+      <select id="sort" aria-label="Sıralama">
+        <option value="score">Sıralama: Önem</option>
+        <option value="ig">Sıralama: Instagram potansiyeli</option>
+        <option value="time">Sıralama: En yeni</option>
+      </select>
+      <select id="days" aria-label="Zaman aralığı">
+        <option value="1">Son 24 saat</option>
+        <option value="3" selected>Son 3 gün</option>
+        <option value="7">Son 7 gün</option>
+        <option value="14">Son 14 gün</option>
+      </select>
+      <div class="chips" id="sevChips">
+        <span class="chip on" data-s="KRİTİK">Kritik</span>
+        <span class="chip on" data-s="YÜKSEK">Yüksek</span>
+        <span class="chip on" data-s="ORTA">Orta</span>
+        <span class="chip on" data-s="DÜŞÜK">Düşük</span>
+      </div>
+      <span class="count" id="resCount"></span>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <!-- ─────────── kaynaklar ─────────── -->
+  <section class="view" id="sourcesView" hidden>
+    <div class="box">
+      <h2>Kaynaklar</h2>
+      <div class="table-wrap"><table class="src"><thead><tr><th>#</th><th>Açık</th><th>Ad</th><th>Bölge</th><th>RSS adresi</th><th title="Önem puanı çarpanı">Ağırlık</th><th title="Instagram potansiyeli çarpanı">IG</th><th title="Sadece siber güvenlik haberlerini al">Filtre</th><th>Durum</th><th></th></tr></thead>
+      <tbody id="srcBody"></tbody></table></div>
+      <div class="row">
+        <button class="btn" id="srcAdd">Kaynak ekle</button>
+        <button class="btn primary" id="srcSave">Kaydet</button>
+        <button class="btn ghost" id="srcReset">Varsayılanlara dön</button>
+      </div>
+      <p class="hint">RSS veya Atom adresi eklenebilir. Google News araması için:
+        <code>https://news.google.com/rss/search?q=ARAMA+when:3d&amp;hl=tr&amp;gl=TR&amp;ceid=TR:tr</code><br>
+        <b>Filtre</b> açık kaynaklardan (genel teknoloji siteleri) yalnızca siber güvenlik haberleri alınır.
+        <b>Ağırlık</b> önem puanını, <b>IG</b> Instagram potansiyelini çarpar.</p>
+    </div>
+  </section>
+
+  <!-- ─────────── ayarlar ─────────── -->
+  <section class="view" id="settingsView" hidden>
+    <div class="box">
+      <h2>Görünüm</h2>
+      <div class="ui-cards" id="uiCards">
+        <div class="ui-card" data-ui="karanlik"><b>Karanlık</b><span>Hacker konferansı estetiği. Tam siyah, efektli, parçacık logolu.</span></div>
+        <div class="ui-card" data-ui="konsol"><b>Konsol</b><span>Veri yoğun analiz tablosu. Çok sayıda haberi hızlıca taramak için.</span></div>
+        <div class="ui-card" data-ui="bulten"><b>Bülten</b><span>Gazete düzeni. Günün öne çıkan haberi büyük, diğerleri kart olarak.</span></div>
+        <div class="ui-card" data-ui="komuta"><b>Komuta</b><span>Siyah terminal estetiği, tek vurgu rengi, sade liste.</span></div>
+      </div>
+    </div>
+    <div class="box">
+      <h2>Logo</h2>
+      <div class="logo-pick" id="logoPick">
+        <div class="lp" data-logo="1"><img src="/assets/logos/logo1.png" alt=""><span>Kuru kafa</span></div>
+        <div class="lp" data-logo="2"><img src="/assets/logos/logo2.png" alt=""><span>Monogram</span></div>
+      </div>
+      <p class="hint">Karanlık görünümündeki parçacık logosu seçilen logodan oluşur. Yazılı tam halleri (SVG + PNG) depodaki <code>assets/brand/</code> klasöründe.</p>
+    </div>
+    <div class="box">
+      <h2>Ayarlar</h2>
+      <div class="form-grid">
+        <label for="sBrand">Instagram hesabı</label><input type="text" id="sBrand">
+        <label for="sRefresh">Senkron aralığı (dk)</label><input type="number" id="sRefresh" min="5">
+        <label for="sKeep">Haber saklama (gün)</label><input type="number" id="sKeep" min="1">
+        <label>Yerel AI (Ollama)</label><label class="inline"><input type="checkbox" id="sOllama"> Açıklama ve Türkçe çeviri için kullan</label>
+        <label for="sOUrl">Ollama adresi</label><input type="text" id="sOUrl">
+        <label for="sOModel">Model</label><input type="text" id="sOModel">
+      </div>
+      <div class="row">
+        <button class="btn primary" id="setSave">Kaydet</button>
+        <button class="btn" id="ollamaTest">Ollama bağlantı testi</button>
+      </div>
+      <p class="hint">Ollama isteğe bağlıdır. Kurulu değilse açıklamalar şablonla üretilir. Kurulum: <code>ollama.com</code>, ardından
+        <code>ollama pull qwen2.5:7b</code> (alternatif: <code>llama3.1</code>, <code>gemma2:9b</code>). Model bilgisayarında çalışır.</p>
+    </div>
+    <div class="box">
+      <h2>Puanlama</h2>
+      <p class="hint">
+        <b>Önem (0–100):</b> zero-day, aktif istismar, fidye yazılımı, veri sızıntısı, APT, kritik altyapı, RCE gibi kavramlar (TR/EN) puan verir.
+        Tanınan marka ve CVE ek puan getirir. Aynı olayı yazan her ek kaynak puanı artırır; bu haberler tek satırda birleşir.
+        Kaynak ağırlığıyla çarpılır ve 48 saatte yarıya iner.<br>
+        <b>Instagram potansiyeli:</b> önem, tanınan marka, milyon/milyar ölçeği, operasyon/gözaltı, yapay zeka ve Türkiye bağlantısı.
+        Yalnızca teknik yama/CVE haberleri düşük puan alır.
+      </p>
+    </div>
+  </section>
+
+  <!-- ─────────── kurulum / yardım ─────────── -->
+  <section class="view" id="helpView" hidden>
+    <div class="box help-hero">
+      <h2>KageBot'u başka bir bilgisayara kur</h2>
+      <p class="hint">KageBot tamamen bilgisayarında çalışır: hesap, API anahtarı ya da bulut yok. Tek gereken <b>Python 3.9+</b>.
+        Aşağıdaki tek satırlık komut Python'u kontrol eder (yoksa kurar), KageBot'u indirir, masaüstüne kısayol ekler ve başlatır.</p>
+      <div class="os-switch" id="osSwitch">
+        <button data-os="mac">macOS</button><button data-os="win">Windows 11</button><button data-os="linux">Linux</button>
+      </div>
+
+      <div class="os-pane" data-os="mac">
+        <ol class="steps">
+          <li><b>Terminal'i aç</b><span>⌘ + Boşluk → "Terminal" yaz → Enter.</span></li>
+          <li><b>Şu komutu yapıştır, Enter'a bas</b>
+            <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.sh | bash</code><button class="btn sm" data-copy>Kopyala</button></div>
+            <span>Python yoksa Apple'ın "Komut satırı geliştirici araçları" penceresi açılır; "Yükle"ye bas, bitince komutu tekrar çalıştır.</span></li>
+          <li><b>Başlat</b><span>Masaüstündeki <code>KageBot.command</code> dosyasına çift tıkla ya da Terminal'de <code>kagebot</code> yaz. Tarayıcı kendiliğinden açılır.</span></li>
+        </ol>
+      </div>
+
+      <div class="os-pane" data-os="win">
+        <ol class="steps">
+          <li><b>PowerShell'i aç</b><span>Başlat menüsü → "PowerShell" yaz → Enter (yönetici olarak açmana gerek yok).</span></li>
+          <li><b>Şu komutu yapıştır, Enter'a bas</b>
+            <div class="cmd"><code>irm https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.ps1 | iex</code><button class="btn sm" data-copy>Kopyala</button></div>
+            <span>Python yoksa <code>winget</code> ile otomatik kurulur. Windows bir onay sorarsa "Evet" de.</span></li>
+          <li><b>Başlat</b><span>Masaüstünde ve Başlat menüsünde <b>KageBot</b> kısayolu oluşur. Çift tıkla, tarayıcı açılır.</span></li>
+        </ol>
+      </div>
+
+      <div class="os-pane" data-os="linux">
+        <ol class="steps">
+          <li><b>Python 3.9+ kurulu olsun</b><span>Ubuntu/Debian: <code>sudo apt install python3</code></span></li>
+          <li><b>Kur</b>
+            <div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.sh | bash</code><button class="btn sm" data-copy>Kopyala</button></div></li>
+          <li><b>Başlat</b><span>Terminal'de <code>kagebot</code> yaz.</span></li>
+        </ol>
+      </div>
+    </div>
+
+    <div class="help-grid">
+      <div class="box">
+        <h2>Güncelleme</h2>
+        <p class="hint">Kurulum komutunu tekrar çalıştırman yeterli: en son sürüm indirilir, haberlerin, kuyruğun ve ayarların korunur.</p>
+      </div>
+      <div class="box">
+        <h2>Geliştiriciler için</h2>
+        <div class="cmd"><code>git clone https://github.com/basriakkaya/kagebot && cd kagebot && python3 -m kagebot</code><button class="btn sm" data-copy>Kopyala</button></div>
+        <p class="hint">Ya da <code>pipx install git+https://github.com/basriakkaya/kagebot</code> ile <code>kagebot</code> komutunu kur.</p>
+      </div>
+      <div class="box">
+        <h2>Verilerin nerede?</h2>
+        <p class="hint">Veritabanı, ayarlar ve kaynak listesi uygulamadan ayrı tutulur, güncellemede silinmez:<br>
+          <code id="dataDir">…</code></p>
+      </div>
+      <div class="box">
+        <h2>Kaldırma</h2>
+        <p class="hint">macOS/Linux: <code>~/.kagebot</code> klasörünü ve masaüstü kısayolunu sil.<br>
+          Windows: <code>%LOCALAPPDATA%\KageBot</code> klasörünü ve kısayolları sil.<br>
+          Verileri de silmek için yukarıdaki veri klasörünü sil.</p>
+      </div>
+      <div class="box">
+        <h2>Kısayollar</h2>
+        <p class="hint"><code>1</code>–<code>7</code> sekmeler · <code>/</code> arama · <code>R</code> senkron · <code>Esc</code> pencereyi kapat</p>
+      </div>
+      <div class="box">
+        <h2>Sorun giderme</h2>
+        <p class="hint"><b>Port meşgul:</b> <code>kagebot --port 1338</code><br>
+          <b>macOS SSL hatası:</b> <code>/Applications/Python 3.x/Install Certificates.command</code> dosyasını çalıştır.<br>
+          <b>Bir kaynak kırmızı:</b> site bot koruması kullanıyor olabilir; Kaynaklar sekmesinden kapatabilirsin.</p>
+      </div>
+    </div>
+    <p class="hint version-line">KageBot <span id="appVersion">–</span> · <span id="appPlatform"></span> · <a href="https://github.com/basriakkaya/kagebot" target="_blank" rel="noopener noreferrer">github.com/basriakkaya/kagebot</a></p>
+  </section>
+</div>
+
+<!-- ─────────── post oluşturucu ─────────── -->
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Post oluştur">
+  <div class="win">
+    <div class="win-bar"><b>Post oluştur</b><button class="btn sm" id="mClose">Kapat · Esc</button></div>
+    <div class="win-body">
+      <div>
+        <canvas id="cardCanvas" width="1080" height="1350"></canvas>
+        <div class="row">
+          <button class="btn primary" id="dlPng">PNG indir · 1080×1350</button>
+          <select id="fmt" aria-label="Kart boyutu"><option value="1350">4:5 portre</option><option value="1080">1:1 kare</option><option value="1920">9:16 story</option></select>
+        </div>
+        <div class="srclinks" id="mLinks"></div>
+      </div>
+      <div class="editor">
+        <label for="eHead">Kart başlığı <span id="aiBadge"></span></label>
+        <textarea id="eHead" rows="3"></textarea>
+        <label for="eSum">Kart özeti</label>
+        <textarea id="eSum" rows="4"></textarea>
+        <label>Kart teması</label>
+        <div class="themes" id="themes"></div>
+        <label for="eCap">Instagram açıklaması</label>
+        <textarea id="eCap" rows="13"></textarea>
+        <div class="row">
+          <button class="btn" id="aiBtn">Yerel AI ile Türkçeleştir</button>
+          <button class="btn" id="regenBtn">Şablona dön</button>
+          <button class="btn" id="copyCap">Açıklamayı kopyala</button>
+          <button class="btn" id="saveDraft">Taslağı kaydet</button>
+          <button class="btn danger" id="markPosted">Paylaşıldı olarak işaretle</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" aria-live="polite"></div>
+<div class="keys">1–7 sekme · / ara · R senkron · Esc kapat</div>
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

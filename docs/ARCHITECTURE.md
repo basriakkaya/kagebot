@@ -1,0 +1,92 @@
+# KageBot mimarisi
+
+## İlkeler
+
+1. **Katmanlar ve tek yönlü bağımlılık.** Üst katman alttakini kullanır, tersi olmaz.
+2. **Saf çekirdek.** `domain/` hiçbir dosyaya, ağa ya da veritabanına dokunmaz; bu yüzden hızlı ve kolay test edilir.
+3. **Tek kompozisyon kökü.** Bütün nesneler `app.py` içindeki `App` sınıfında bir kez kurulur ve birbirine verilir (bağımlılık enjeksiyonu). Testler sahte bir HTTP istemcisi verip gerçek sunucuyu ağsız çalıştırır.
+4. **Sıfır harici bağımlılık.** Python standart kütüphanesi + düz JavaScript (ES modülleri). Kurulum = Python.
+5. **Kullanıcı verisi uygulamadan ayrı.** Güncelleme veriyi silmez.
+
+## Katmanlar
+
+```
+                ┌──────────────── web/ (tarayıcı) ────────────────┐
+                │  core · views · post · ui · fx  (ES modülleri)  │
+                └───────────────────────┬─────────────────────────┘
+                                        │ JSON / HTTP
+┌───────────────────────────────────────▼───────────────────────────────────────┐
+│ api/        router.py (yönlendirme) · routes.py (doğrulama + yanıt) · server.py│
+├───────────────────────────────────────────────────────────────────────────────┤
+│ services/   sync.py · ranking.py · posts.py · state.py                         │
+├───────────────────┬───────────────────────┬───────────────────────────────────┤
+│ ingest/           │ storage/              │ config.py                          │
+│ http · feeds ·    │ repository.py (SQLite)│ Paths · SettingsStore · SourceStore │
+│ fetcher           │                       │                                     │
+├───────────────────┴───────────────────────┴───────────────────────────────────┤
+│ domain/     text.py · rules.py · clustering.py · scoring.py   (saf)            │
+└───────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Modül | Sorumluluk |
+|---|---|
+| `domain/text.py` | Türkçe sadeleştirme, HTML temizleme, tarih ayrıştırma, kök çıkarma |
+| `domain/rules.py` | Anahtar kavram kuralları, marka/CVE/Türkiye tespiti → `Analysis` |
+| `domain/clustering.py` | IDF ağırlıklı benzerlikle aynı olayı anlatan haberleri kümeleme |
+| `domain/scoring.py` | Önem puanı, Instagram potansiyeli, seviye; kümeyi olaya dönüştürme |
+| `ingest/http.py` | Yeniden deneyen, sertifika sorunlarına dayanıklı HTTP istemcisi |
+| `ingest/feeds.py` | RSS / Atom / RDF ayrıştırma (bozuk akışlara toleranslı) |
+| `ingest/fetcher.py` | Kaynağı indirip normalize edilmiş kayıtlara dönüştürme |
+| `storage/repository.py` | Tüm SQL; ekleme, temizlik, durum, taslak |
+| `services/state.py` | Çalışma anı durumu + canlı işlem günlüğü (thread-safe) |
+| `services/ranking.py` | Analiz → kümeleme → puanlama zinciri ve önbellek |
+| `services/sync.py` | Paralel senkron, zamanlayıcı, her adımı olay olarak yayınlama |
+| `services/posts.py` | Şablon ve yerel AI (Ollama) ile post üretimi |
+| `api/*` | Uç noktalar; iş mantığı içermez |
+
+## Senkron akışı
+
+```
+zamanlayıcı / "Şimdi senkronla"
+   └─► SyncService.refresh()
+         phase=fetch  → 8 iş parçacığında fetch_source()  ── her kaynak: olay "ok"/"err"
+         phase=store  → repository.insert_many() + purge()  ── olay "store"
+         phase=score  → ranking.ranked("world"/"tr")          ── olay "score", "crit"
+   arayüz /api/status?since=<son olay> ile olayları çeker:
+         canlı panel günlüğü yazar, parçacık logosu her olayda nabız atar
+```
+
+## Arayüz modülleri (`web/js`)
+
+| Klasör | İçerik |
+|---|---|
+| `core/` | `api` (fetch istemcisi), `bus` (olay yolu), `store` (tek durum), `format`, `dom` |
+| `views/` | `renderers` (4 görünüm için saf HTML üreticiler), `news`, `sources`, `settings`, `help` |
+| `post/` | `card` (Canvas kart çizici, saf), `editor` (pencere) |
+| `ui/` | `header` (durum döngüsü, canlı panel, tehdit seviyesi), `navigation`, `toast` |
+| `fx/` | `particles` (WebGL parçacık motoru), `grid`, `effects` |
+
+Modüller birbirini doğrudan çağırmak yerine `bus` üzerinden haberleşir (`data:changed`, `ui:changed`, `refresh:done`).
+
+CSS katmanları: `tokens` (temalar) → `base` → `layout` → `news` → `modal` → `help` → `karanlik` → `responsive`.
+
+## Responsive
+
+| Genişlik | Düzen |
+|---|---|
+| > 1280 px | Tam masaüstü |
+| ≤ 1280 px | Sayaçlar alt satıra, Bülten 2 sütun |
+| ≤ 960 px (tablet) | Sekmeler yatay kaydırılır, Konsol tablosu kart satırına dönüşür, post penceresi tek sütun |
+| ≤ 640 px (telefon) | Tek sütun, büyük dokunma alanları, tam ekran post penceresi, küçültülmüş parçacık sahnesi |
+
+Parçacık motoru küçük ekranlarda ve zayıf işlemcilerde parçacık sayısını azaltır, ilk saniyelerde FPS düşükse ışıma katmanını kapatır, sekme gizliyken ya da sahne ekran dışındayken durur.
+
+## Test
+
+```bash
+python -m unittest discover -s tests -t . -v
+```
+
+- `tests/test_domain.py` — metin, kurallar, kümeleme (bilinen hataların regresyon testleri dahil), puanlama
+- `tests/test_ingest.py` — RSS/Atom ayrıştırma, filtre, Google News başlık ayrıştırma
+- `tests/test_api.py` — sahte ağla gerçek sunucu ve geçici SQLite üzerinde uçtan uca akış, girdi doğrulama, dizin dışına çıkma koruması

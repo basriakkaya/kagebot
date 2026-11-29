@@ -1,0 +1,167 @@
+/* KageBot · responsive düzen
+   Kırılma noktaları:  ≤1280 küçük masaüstü · ≤960 tablet · ≤640 telefon
+   Dokunmatik cihazlarda (hover:none) hover efektleri yerine her zaman görünür kontroller. */
+
+/* ── her boyutta güvenli varsayılanlar ── */
+.k-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.tabs{scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+img,canvas{max-width:100%}
+.pstage{touch-action:pan-y}                       /* telefonda sayfa kaydırması engellenmesin */
+
+/* ═════════ ≤1280: küçük masaüstü ═════════ */
+@media (max-width:1280px){
+  .top{grid-template-columns:auto 1fr auto}
+  .kpis{grid-column:1/-1;order:5}
+  .kpi{flex:1}
+  .cards{grid-template-columns:repeat(2,1fr)}
+  .hero{grid-template-columns:1fr}
+  .hero aside{border-left:0;padding-left:0;flex-direction:row;flex-wrap:wrap;gap:28px}
+  [data-ui=karanlik] .top{grid-template-columns:1fr minmax(340px,400px)}
+  .k-hero{grid-template-columns:1fr 280px}
+}
+
+/* ═════════ ≤960: tablet ═════════ */
+@media (max-width:960px){
+  .app{padding:14px 14px 56px}
+  .top{grid-template-columns:auto 1fr;gap:16px;padding:14px 16px}
+  .status{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 20px;min-width:0}
+  .status .btn{margin:0 0 0 auto}
+
+  /* sekmeler yatay kaydırılır, görünüm seçici kendi satırına iner */
+  .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tabs>button{flex:none;padding:12px 12px}
+  .ui-switch{flex:none;margin-left:16px}
+
+  .toolbar{gap:8px}
+  .search{flex:1 1 100%;min-width:0}
+  .toolbar select{flex:1 1 40%}
+  .chips{flex:1 1 auto;overflow-x:auto}
+  .chip{flex:none}
+
+  /* Konsol tablosu → kart satırları */
+  .grid thead{display:none}
+  .grid,.grid tbody{display:block}
+  .grid tr.item{display:grid;grid-template-columns:auto auto 1fr auto;
+    grid-template-areas:"score sev time ig" "ttl ttl ttl ttl" "src src src src" "acts acts acts acts";
+    gap:8px 12px;padding:14px;border-bottom:1px solid var(--line)}
+  .grid tr.item td{padding:0;border:0;background:none!important}
+  .grid td.n{display:none}
+  .grid td.c-score{grid-area:score}.grid td.c-sev{grid-area:sev;align-self:center}
+  .grid td.time{grid-area:time;align-self:center}.grid td.ig{grid-area:ig;align-self:center}
+  .grid td.ttl{grid-area:ttl}.grid td.src{grid-area:src}.grid td.c-acts{grid-area:acts}
+  .grid .src b{display:inline;margin-right:6px;max-width:none}
+  .grid .acts{flex-wrap:wrap;justify-content:flex-start}
+  .grid .ttl .sm{-webkit-line-clamp:2}
+
+  /* Bülten */
+  .hero h2{font-size:30px}
+
+  /* Komuta */
+  .row-i{grid-template-columns:44px 1fr;gap:12px}
+  .row-i .sc{display:none}
+  .row-i .acts{grid-column:2;flex-direction:row;flex-wrap:wrap}
+
+  /* Karanlık: başlık tek sütun */
+  [data-ui=karanlik] .top{grid-template-columns:1fr 1fr;grid-template-areas:"stage stage" "threat pipe" "kpis kpis" "status status";padding:16px}
+  [data-ui=karanlik] .pstage{height:clamp(260px,52vw,380px);margin:0}
+  [data-ui=karanlik] .kpis{display:grid;grid-template-columns:repeat(4,1fr)}
+  [data-ui=karanlik] .status{gap:10px 22px}
+  .k-hero{grid-template-columns:1fr}
+  .k-hero aside{border-left:0;border-top:1px solid var(--line2);flex-direction:row;flex-wrap:wrap;gap:24px;padding:22px 26px}
+  .k-hero .main{padding:28px}
+  .k-hero .bignum{font-size:180px}
+
+  /* paneller */
+  .form-grid{grid-template-columns:1fr;gap:6px}
+  .form-grid label{margin-top:8px}
+  table.src{min-width:920px}
+  .ui-cards{grid-template-columns:1fr 1fr}
+
+  /* post oluşturucu */
+  .modal{padding:12px}
+  .win-body{grid-template-columns:1fr;gap:18px;padding:14px}
+  #cardCanvas{max-width:440px;margin:0 auto}
+}
+
+/* ═════════ ≤640: telefon ═════════ */
+@media (max-width:640px){
+  html,body{font-size:13px}
+  .app{padding:10px 10px 48px}
+  .top{grid-template-columns:1fr;padding:14px}
+  .logo{display:none}
+  .brand h1{font-size:20px}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .kpi{min-width:0}
+  .status{font-size:11.5px}
+  .status .btn{flex:1 1 100%;margin:4px 0 0}
+
+  .ticker{height:32px}
+  .ticker .lbl{font-size:10.5px;padding:0 10px}
+  .ticker .track{line-height:32px;font-size:12px}
+
+  .tabs .n{display:none!important}
+  .ui-switch{position:sticky;right:0;background:var(--bg)}
+  .ui-switch button{padding:6px 9px}
+
+  .toolbar select{flex:1 1 100%}
+  .count{flex:1 1 100%;margin:0}
+
+  .grid tr.item{grid-template-columns:auto 1fr auto;grid-template-areas:"score sev ig" "ttl ttl ttl" "src src time" "acts acts acts"}
+  .grid .ttl a{font-size:14.5px}
+
+  .cards{grid-template-columns:1fr}
+  .hero{padding:16px 0 20px}
+  .hero h2{font-size:24px}
+  .hero p{font-size:14.5px}
+  .card h3{font-size:17px}
+
+  .row-i{grid-template-columns:1fr;padding:14px}
+  .row-i .rk{display:none}
+  .row-i .acts{grid-column:1}
+
+  [data-ui=karanlik] .top{grid-template-columns:1fr;grid-template-areas:"stage" "threat" "kpis" "pipe" "status";padding:12px}
+  [data-ui=karanlik] .top::before,[data-ui=karanlik] .top::after{width:14px;height:14px}
+  [data-ui=karanlik] .pstage{height:clamp(220px,70vw,300px)}
+  [data-ui=karanlik] .kpis{grid-template-columns:1fr 1fr}
+  [data-ui=karanlik] .kpi{border-bottom:1px solid var(--line2)}
+  [data-ui=karanlik] .kpi b{font-size:24px}
+  [data-ui=karanlik] .threat{min-width:0}
+  .threat-row span{flex:1;width:auto;height:38px;font-size:17px}
+  .pipe{min-height:0}
+  .pipe-log div:nth-last-child(n+4){display:none}
+  .phint{display:none}
+
+  .k-hero .main{padding:20px 18px}
+  .k-hero h2{font-size:25px;letter-spacing:-.5px}
+  .k-hero p{font-size:13.5px}
+  .k-hero .bignum{font-size:120px;top:-14px}
+  .k-label{flex-wrap:wrap;gap:6px 10px;letter-spacing:2px}
+  .k-stat .v{font-size:44px}
+  .k-card{padding:18px 16px 14px}
+  .k-card h3{font-size:16.5px;padding-right:44px}
+  .k-card .rn{font-size:48px}
+
+  .box{padding:16px}
+  .ui-cards{grid-template-columns:1fr}
+  .logo-pick{flex-wrap:wrap}
+  .lp{flex:1 1 40%;width:auto}
+
+  .modal{padding:0}
+  .win{min-height:100%;border-radius:0;border-left:0;border-right:0}
+  .win-body .row .btn{flex:1 1 calc(50% - 8px)}
+  .themes .sw{width:34px;height:34px}
+
+  #toast{left:10px;right:10px;bottom:10px}
+  .keys{display:none}
+  .help-grid{grid-template-columns:1fr!important}
+}
+
+/* dokunmatik: hover'a bağlı efektleri kapat, dokunma alanlarını büyüt */
+@media (hover:none){
+  .btn.sm{padding:7px 12px}
+  .k-card:hover{transform:none}
+  .keys{display:none}
+  [data-ui=karanlik] body{cursor:auto}
+  [data-ui=karanlik] .fx-spot{display:none}
+}

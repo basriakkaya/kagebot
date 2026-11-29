@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# ─────────────────────────────────────────────────────────────
+#  KageBot kurulum betiği · macOS & Linux
+#  curl -fsSL https://raw.githubusercontent.com/basriakkaya/kagebot/main/scripts/install.sh | bash
+#
+#  Ne yapar:
+#   1. Python 3.9+ var mı bakar (macOS'ta yoksa Apple'ın geliştirici araçlarını açar)
+#   2. Son sürümü GitHub'dan zip olarak indirir  → ~/.kagebot/app
+#   3. "kagebot" komutunu ekler                 → ~/.local/bin/kagebot
+#   4. macOS'ta masaüstüne KageBot.command kısayolu koyar
+#  Verilerin (haberler, ayarlar) ayrı klasördedir; tekrar çalıştırmak güvenli günceller.
+# ─────────────────────────────────────────────────────────────
+set -euo pipefail
+
+REPO="basriakkaya/kagebot"
+BRANCH="${KAGEBOT_BRANCH:-main}"
+DEST="${KAGEBOT_DIR:-$HOME/.kagebot}"
+BIN_DIR="$HOME/.local/bin"
+ZIP_URL="${KAGEBOT_ZIP_URL:-https://github.com/$REPO/archive/refs/heads/$BRANCH.zip}"
+RED=$'\033[91m'; GRN=$'\033[92m'; DIM=$'\033[2m'; RST=$'\033[0m'
+
+say()  { printf "%s▸%s %s\n" "$RED" "$RST" "$*"; }
+ok()   { printf "%s✓%s %s\n" "$GRN" "$RST" "$*"; }
+die()  { printf "%s✗ %s%s\n" "$RED" "$*" "$RST" >&2; exit 1; }
+
+printf "\n%s  KAGEBOT · kurulum%s\n%s  yerel siber güvenlik haber terminali%s\n\n" "$RED" "$RST" "$DIM" "$RST"
+
+# ── 1. Python ──
+find_python() {
+  for c in python3 python; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)' 2>/dev/null; then
+      echo "$c"; return 0
+    fi
+  done
+  return 1
+}
+PY="$(find_python || true)"
+if [ -z "$PY" ]; then
+  if [ "$(uname)" = "Darwin" ]; then
+    say "Python bulunamadı. Apple'ın 'Komut satırı geliştirici araçları' penceresi açılıyor…"
+    say "Pencerede 'Yükle'ye bas, kurulum bitince bu komutu tekrar çalıştır."
+    xcode-select --install 2>/dev/null || true
+    say "Alternatif: https://www.python.org/downloads/ adresinden Python kur (ya da: brew install python)"
+  else
+    say "Python 3.9+ bulunamadı. Kur:  sudo apt install python3   (Fedora: sudo dnf install python3)"
+  fi
+  exit 1
+fi
+PY="$(command -v "$PY")"
+ok "Python: $("$PY" --version 2>&1)"
+
+# ── 2. indir ──
+command -v curl >/dev/null 2>&1 || die "curl gerekli."
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+say "KageBot indiriliyor ($BRANCH)…"
+curl -fsSL "$ZIP_URL" -o "$TMP/kagebot.zip" || die "İndirme başarısız. İnternet bağlantını kontrol et."
+"$PY" - "$TMP/kagebot.zip" "$TMP/x" <<'PYEOF'
+import sys, zipfile
+zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
+PYEOF
+SRC="$(find "$TMP/x" -mindepth 1 -maxdepth 1 -type d | head -1)"
+[ -f "$SRC/kagebot/__main__.py" ] || die "İndirilen paket beklenen yapıda değil."
+mkdir -p "$DEST"
+rm -rf "$DEST/app.new" && mv "$SRC" "$DEST/app.new"
+rm -rf "$DEST/app" && mv "$DEST/app.new" "$DEST/app"
+VER="$("$PY" -c "import sys; sys.path.insert(0, '$DEST/app'); import kagebot; print(kagebot.__version__)")"
+ok "KageBot v$VER kuruldu → $DEST/app"
+
+# ── 3. komut ──
+mkdir -p "$BIN_DIR"
+cat > "$BIN_DIR/kagebot" <<EOF
+#!/usr/bin/env bash
+# KageBot başlatıcı (install.sh tarafından oluşturuldu)
+cd "$DEST/app" && exec "$PY" -m kagebot "\$@"
+EOF
+chmod +x "$BIN_DIR/kagebot"
+ok "Komut eklendi → $BIN_DIR/kagebot"
+
+case ":$PATH:" in
+  *":$BIN_DIR:"*) ;;
+  *)
+    for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do
+      if [ -f "$rc" ] || [ "$rc" = "$HOME/.zshrc" -a "$(uname)" = "Darwin" ]; then
+        grep -q 'KageBot PATH' "$rc" 2>/dev/null || printf '\n# KageBot PATH\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$rc"
+      fi
+    done
+    say "Yeni terminal pencerelerinde 'kagebot' komutu çalışacak."
+    ;;
+esac
+
+# ── 4. masaüstü kısayolu (macOS) ──
+if [ "$(uname)" = "Darwin" ] && [ -d "$HOME/Desktop" ]; then
+  cat > "$HOME/Desktop/KageBot.command" <<EOF
+#!/usr/bin/env bash
+# Çift tıkla → KageBot başlar, tarayıcı açılır. Kapatmak için bu pencereyi kapat.
+exec "$BIN_DIR/kagebot"
+EOF
+  chmod +x "$HOME/Desktop/KageBot.command"
+  ok "Masaüstü kısayolu → ~/Desktop/KageBot.command"
+fi
+
+printf "\n%s  Hazır.%s Başlatmak için:  %skagebot%s" "$GRN" "$RST" "$RED" "$RST"
+[ "$(uname)" = "Darwin" ] && printf "   veya masaüstündeki %sKageBot.command%s" "$RED" "$RST"
+printf "\n  Arayüz: http://127.0.0.1:1337\n\n"
+
+if [ "${KAGEBOT_NO_START:-0}" != "1" ] && [ -r /dev/tty ]; then
+  printf "Şimdi başlatılsın mı? [E/h] "
+  read -r ans < /dev/tty || ans="h"
+  case "$ans" in h|H|n|N) ;; *) exec "$BIN_DIR/kagebot" ;; esac
+fi

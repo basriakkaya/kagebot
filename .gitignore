@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# KageBot yerel verileri (normalde işletim sisteminin veri klasöründedir)
+data/
+*.db
+*.db-wal
+*.db-shm
+settings.json
+
+# Sistem
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

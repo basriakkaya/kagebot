@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kagebot"
+dynamic = ["version"]
+description = "Yerel siber güvenlik haber istihbarat terminali: dünya ve Türkiye haberlerini toplar, puanlar, Instagram postu üretir."
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []          # yalnızca Python standart kütüphanesi
+keywords = ["cybersecurity", "news", "rss", "threat-intelligence", "instagram", "siber-guvenlik"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Environment :: Web Environment",
+  "Natural Language :: Turkish",
+]
+
+[project.urls]
+Homepage = "https://github.com/basriakkaya/kagebot"
+
+[project.scripts]
+kagebot = "kagebot.__main__:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "kagebot.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["kagebot*"]
+
+[tool.setuptools.package-data]
+kagebot = ["data/*.json", "web/*.html", "web/css/*.css", "web/js/**/*.js", "web/assets/logos/*.png"]
